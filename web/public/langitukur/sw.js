@@ -1,5 +1,5 @@
 /* LangitUkur edisi Supabase — service worker (PWA & offline). Versi cache berubah otomatis tiap build. */
-const V = 'lus-1.2.1-a2e4f14f', SHELL = ['./', './index.html', './supabase.js', './config.js', './manifest.json', './icon.png'];
+const V = 'lus-1.2.1-c44f21a2', SHELL = ['./', './index.html', './supabase.js', './config.js', './manifest.json', './icon.png', './lib/leaflet/leaflet.js', './lib/leaflet/leaflet.css', './lib/leaflet/images/layers.png', './lib/leaflet/images/marker-icon.png', './lib/leaflet/images/marker-icon-2x.png', './lib/leaflet/images/marker-shadow.png'];
 const RUNTIME = 'lus-rt', TILES = 'lus-tiles', MAX_TILES = 2000;
 self.addEventListener('install', e => { e.waitUntil(caches.open(V).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('lus-') && ![V, RUNTIME, TILES].includes(k)).map(k => caches.delete(k)))).then(() => self.clients.claim())); });

@@ -133,7 +133,7 @@ label.f{display:block}label.f span{display:block;font-size:12px;font-weight:600;
 </head><body><div id="app"><div style="min-height:100vh;display:grid;place-items:center;font-family:system-ui,sans-serif;color:#0f3d5e"><div style="text-align:center"><div style="width:56px;height:56px;margin:0 auto 12px;border-radius:16px;background:linear-gradient(135deg,#0f3d5e,#1d6fa5)"></div><b>Memuat…</b><noscript><p>Aktifkan JavaScript.</p></noscript></div></div></div>
 <script src="config.js"></script>
 <script src="supabase.js"></script>
-<script>window.LU_MODE = "supa"; window.LU_MOCK_NOPERSIST = true;</script>
+<script>window.LU_MODE = "supa"; window.LU_MOCK_NOPERSIST = true; window.LU_LIBBASE = "lib/";</script>
 <script>
 /* ==========================================================================
  * LangitUkur DEMO — tiruan layanan Google Apps Script di browser.
@@ -2348,7 +2348,13 @@ E.license = function () {
   var w = E.who || {}, l = w.license || {}, tier = String(l.plan || 'PRO').toUpperCase();
   var lim = clone_(TIERS[tier] || TIERS.PRO); if (l.max_users) lim.users = +l.max_users;
   var base = { tier: tier, licensee: (w.org || {}).name, exp: l.valid_until ? String(l.valid_until).slice(0, 10) : 'Selamanya', limits: lim, platform: true };
-  if (!w.licensed) return Object.assign(base, { mode: 'TRIAL_EXPIRED', writable: false, reason: 'Lisensi LangitUkur organisasi ini belum aktif atau sudah berakhir (atur di menu Lisensi Platform Inti).' });
+  var days = l.valid_until ? Math.ceil((new Date(String(l.valid_until).slice(0, 10) + 'T00:00:00') - new Date(new Date().toDateString())) / 864e5) : null;
+  base.orgId = E.org; base.plan = l.plan || '';
+  if (!w.licensed) return Object.assign(base, { mode: l.active === false ? 'REVOKED' : 'TRIAL_EXPIRED', writable: false,
+    reason: !w.license ? 'Organisasi ini belum punya lisensi LangitUkur. Minta kunci lisensi ke penyedia (kirim Kode organisasi di bawah).'
+      : l.active === false ? 'Lisensi LangitUkur organisasi ini DICABUT penyedia. Aplikasi hanya bisa dilihat; data tidak dihapus. Hubungi penyedia.'
+      : 'Lisensi LangitUkur berakhir ' + String(l.valid_until).slice(0, 10) + '. Aplikasi hanya bisa dilihat; data tidak dihapus. Aktifkan kunci baru dari penyedia.' });
+  if (tier === 'TRIAL') return Object.assign(base, { mode: 'TRIAL', daysLeft: days, writable: E.stage !== '2a' });
   if (E.stage === '2a') return Object.assign(base, { mode: 'LICENSED', writable: false, reason: 'Uji Tahap 2a — data hanya bisa DILIHAT. Menyimpan data aktif setelah Tahap 2b.' });
   return Object.assign(base, { mode: 'LICENSED', writable: true });
 };
@@ -2449,7 +2455,6 @@ var OFF = false, PENDING_FACTOR = null;
 var NA = {
   maintenance: 'Tidak diperlukan di edisi Supabase (tidak ada batas 10 juta sel).',
   restore: 'Pemulihan di edisi Supabase memakai Supabase → Database → Backups (otomatis harian pada paket berbayar), atau impor ulang dengan 09_PindahSupabase.gs.',
-  licenseActivate: 'Lisensi edisi Supabase dikelola di Platform Inti (menu Lisensi), bukan dengan kunci di sini.',
   reportPdf: 'Gunakan tombol "Cetak / PDF" lalu pilih "Simpan sebagai PDF".', demoSeed: 'Tidak tersedia.' };
 var FN = 'langitukur-proxy';
 
@@ -2809,6 +2814,10 @@ var SPECIAL = {
     return mfaVerify(p.code).then(function (fac) {
       return client().auth.mfa.unenroll({ factorId: fac.id }).then(function (r) { if (r.error) return fail(r.error.message); if (WHO) WHO.mfa = false; snapSave(true); return ok({ ok: true }); });
     }, function (e) { return fail(e.message, 'MFA'); });
+  },
+  licenseActivate: function (p) {
+    if (!String(p.key || '').trim()) return fail('Tempel kunci lisensi (diawali LU2.) dari penyedia.');
+    return rpcSb('lu_license_activate', { p_org: E.org, p_key: String(p.key) }).then(function (r) { E.loaded = false; loadedAt = 0; return ok(r); }, mapErr);
   },
   adapterTokenNew: function () {
     if (['SUPER_ADMIN', 'ORG_ADMIN'].indexOf(E.sess.role) < 0) return fail('Hanya admin.', 'FORBIDDEN');
@@ -3772,9 +3781,12 @@ LU.V.settings = function (main, p) {
   if (tab === 'license') {
     var L = S.boot.license;
     sb.innerHTML = '<div class="grid g2"><div class="card"><h3>Status lisensi</h3><p>' + chip(L.mode) + ' ' + (L.tier ? chip(L.tier) : '') + '</p>' + (L.licensee ? '<p>Pemegang: <b>' + esc(L.licensee) + '</b><br>ID: ' + esc(L.lid) + '<br>Berlaku s/d: ' + esc(L.exp) + '</p>' : '') + (L.daysLeft != null ? '<p>Sisa trial: <b>' + L.daysLeft + ' hari</b></p>' : '') + (L.reason ? '<div class="al warn">' + esc(L.reason) + '</div>' : '') + '<p class="sm muted">Batas: ' + (L.limits.users || '∞') + ' pengguna · ' + (L.limits.projects || '∞') + ' proyek · AI ' + (L.limits.ai ? 'ya' : 'tidak') + '</p></div>' +
-      (LU.MODE === 'supa' ? '<div class="card"><h3>Lisensi Platform Inti</h3><p>Lisensi edisi Supabase diatur per organisasi di <b>Platform Inti → Lisensi</b> (aplikasi <b>langitukur</b>), bukan dengan kunci di sini.</p><p class="sm muted">Bila lisensi habis, aplikasi masuk mode baca saja — data tidak dihapus dan tetap bisa diekspor.</p></div></div>' : '') +
+      (LU.MODE === 'supa' ? '<div class="card"><h3>Aktivasi lisensi</h3><p class="sm">Kode organisasi (kirim ke penyedia untuk meminta kunci):</p><div class="row"><code id="orgc" style="word-break:break-all;font-size:13px">' + esc(L.orgId || '') + '</code><button class="btn sm" id="orgcp">' + ic('copy') + 'Salin</button></div>' +
+        (admin ? '<textarea class="inp mt" id="lk" rows="3" placeholder="Tempel kunci lisensi dari penyedia (diawali LU2.)"></textarea><button class="btn p mt" id="la">' + ic('key') + 'Aktifkan</button>' : '<p class="muted mt">Hanya admin yang bisa mengaktifkan kunci.</p>') +
+        '<p class="sm muted mt">Kunci ditandatangani penyedia, hanya berlaku untuk organisasi ini dan sekali pakai. Bila lisensi habis atau dicabut, aplikasi menjadi baca saja — data tidak dihapus dan tetap bisa diekspor.</p></div></div>' : '') +
       (LU.MODE === 'supa' ? '' : '<div class="card"><h3>Aktivasi</h3>' + (admin ? '<textarea class="inp" id="lk" placeholder="Tempel kunci lisensi dari penyedia"></textarea><button class="btn p mt" id="la">' + ic('key') + 'Aktifkan</button>' : '<p class="muted">Hanya admin.</p>') + '<p class="sm muted mt">Kunci ditandatangani RSA-2048 oleh penyedia dan diverifikasi offline di server Anda. Bila lisensi habis, aplikasi masuk mode baca saja — data tidak dihapus dan tetap bisa diekspor.</p></div></div>');
     if ($('#la')) $('#la').onclick = function () { rpc('licenseActivate', { key: $('#lk').value }).then(function () { toast('Lisensi aktif', 's'); LU.reboot(); }).catch(function (e) { toast(e.message, 'e'); }); };
+    if ($('#orgcp')) $('#orgcp').onclick = function () { try { navigator.clipboard.writeText($('#orgc').textContent).then(function () { toast('Kode organisasi disalin', 's'); }); } catch (e) { toast('Salin manual kodenya.'); } };
   }
   if (tab === 'test') {
     sb.innerHTML = '<div class="card"><h3>Uji mandiri server</h3><p class="sm muted">Menjalankan uji rumus (RAB, progres, RMSE, GSD, UTM, luas), kriptografi (PBKDF2, TOTP RFC 6238, RSA) dan validasi. Tidak mengubah data.</p><button class="btn p" id="rt">' + ic('play') + 'Jalankan</button><div id="tr" class="mt"></div></div>';
@@ -3807,15 +3819,33 @@ LU.weather = function (lat, lon) { rpc('weather', { lat: lat, lon: lon }).then(f
 (function () {
 'use strict';
 var LU = window.LU, S = LU.S, ic = LU.ic, esc = LU.esc, $ = LU.$, $$ = LU.$$, num = LU.num, dt = LU.dt, toast = LU.toast, rpc = LU.rpc;
-var LEAF = 'https://unpkg.com/leaflet@1.9.4/dist/';
+/* Pustaka peta dimuat berurutan: folder lib/ milik aplikasi (edisi Supabase) → unpkg → jsDelivr.
+ * Isi ketiganya identik (diperiksa dengan Subresource Integrity), jadi tidak bergantung pada satu situs. */
+var LEAF_V = 'leaflet@1.9.4';
+LU.libUrls = function (local, npm) {
+  var u = []; if (window.LU_LIBBASE && local) u.push(window.LU_LIBBASE + local);
+  u.push('https://unpkg.com/' + npm, 'https://cdn.jsdelivr.net/npm/' + npm); return u;
+};
+LU.loadScript = function (urls, integrity, label) {
+  return new Promise(function (res, rej) {
+    var i = 0, tried = [];
+    (function next() {
+      if (i >= urls.length) return rej(new Error('Pustaka ' + (label || 'peta') + ' tidak dapat dimuat. ' + (navigator.onLine === false ? 'Perangkat sedang offline — buka sekali saat online agar tersimpan.' : 'Sumber yang dicoba: ' + tried.join(', ') + '. Periksa koneksi/firewall, lalu muat ulang (Ctrl+Shift+R).')));
+      var u = urls[i++], s = document.createElement('script'); tried.push(u.replace(/^https?:\/\//, '').split('/')[0] || 'lokal');
+      s.src = u; if (integrity) { s.integrity = integrity; s.crossOrigin = 'anonymous'; }
+      s.onload = function () { res(); }; s.onerror = function () { s.remove(); next(); }; document.head.appendChild(s);
+    })();
+  });
+};
+LU.loadCss = function (urls, integrity) {
+  var i = 0; (function next() { if (i >= urls.length) return; var l = document.createElement('link'), u = urls[i++]; l.rel = 'stylesheet'; l.href = u; if (integrity) { l.integrity = integrity; l.crossOrigin = 'anonymous'; } l.onerror = function () { l.remove(); next(); }; document.head.appendChild(l); })();
+};
 var lp = null;
 LU.leaflet = function () {
   if (window.L) return Promise.resolve(window.L); if (lp) return lp;
-  lp = new Promise(function (res, rej) {
-    var css = document.createElement('link'); css.rel = 'stylesheet'; css.href = LEAF + 'leaflet.css'; css.crossOrigin = ''; css.integrity = 'sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY='; document.head.appendChild(css);
-    var s = document.createElement('script'); s.src = LEAF + 'leaflet.js'; s.crossOrigin = ''; s.integrity = 'sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=';
-    s.onload = function () { res(window.L); }; s.onerror = function () { lp = null; rej(new Error('Pustaka peta tidak dapat dimuat (offline?). Buka sekali saat online agar tersimpan di cache.')); }; document.head.appendChild(s);
-  });
+  LU.loadCss(LU.libUrls('leaflet/leaflet.css', LEAF_V + '/dist/leaflet.css'), 'sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=');
+  lp = LU.loadScript(LU.libUrls('leaflet/leaflet.js', LEAF_V + '/dist/leaflet.js'), 'sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=', 'peta (Leaflet)')
+    .then(function () { return window.L; }, function (e) { lp = null; throw e; });
   return lp;
 };
 function baseLayers(L) {
@@ -4068,18 +4098,19 @@ LU.importPhotos = function () {
 var LU = window.LU, S = LU.S, ic = LU.ic, esc = LU.esc, $ = LU.$, $$ = LU.$$, num = LU.num, toast = LU.toast;
 
 /* ---------- Pemuat pustaka (CDN + Subresource Integrity) ---------- */
-var LIBS = {
-  pmtiles: ['https://unpkg.com/pmtiles@3.2.1/dist/pmtiles.js', 'sha384-QfbOCebHNw8pQiPAOd2IFee2v2A5VYZxBk0+JGZ5H+3mfzVIp6zsQNkTsfGJot93', 'pmtiles'],
-  protomaps: ['https://unpkg.com/protomaps-leaflet@4.1.1/dist/protomaps-leaflet.js', 'sha384-sWbmruuInggy2e4rWvqqqdbRbmdj81cna00wBtIthh+lEV6YQPjrrmDJfnjJsryv', 'protomapsL'],
-  geotiff: ['https://unpkg.com/geotiff@2.1.3/dist-browser/geotiff.js', 'sha384-m5adk5PRgt3JjiYbYoG8oXxc3EgRFKc1aCBgKzyxqxnbYpdiAMlHkR0gVDp03Q/H', 'GeoTIFF'],
-  pdfjs: ['https://unpkg.com/pdfjs-dist@3.11.174/build/pdf.min.js', 'sha384-/1qUCSGwTur9vjf/z9lmu/eCUYbpOTgSjmpbMQZ1/CtX2v/WcAIKqRv+U1DUCG6e', 'pdfjsLib']
+var LIBS = {   // [berkas di lib/, paket npm, integritas, nama global]
+  pmtiles: ['pmtiles/pmtiles.js', 'pmtiles@3.2.1/dist/pmtiles.js', 'sha384-QfbOCebHNw8pQiPAOd2IFee2v2A5VYZxBk0+JGZ5H+3mfzVIp6zsQNkTsfGJot93', 'pmtiles'],
+  protomaps: ['protomaps-leaflet/protomaps-leaflet.js', 'protomaps-leaflet@4.1.1/dist/protomaps-leaflet.js', 'sha384-sWbmruuInggy2e4rWvqqqdbRbmdj81cna00wBtIthh+lEV6YQPjrrmDJfnjJsryv', 'protomapsL'],
+  geotiff: ['geotiff/geotiff.js', 'geotiff@2.1.3/dist-browser/geotiff.js', 'sha384-m5adk5PRgt3JjiYbYoG8oXxc3EgRFKc1aCBgKzyxqxnbYpdiAMlHkR0gVDp03Q/H', 'GeoTIFF'],
+  pdfjs: ['pdfjs/pdf.min.js', 'pdfjs-dist@3.11.174/build/pdf.min.js', 'sha384-/1qUCSGwTur9vjf/z9lmu/eCUYbpOTgSjmpbMQZ1/CtX2v/WcAIKqRv+U1DUCG6e', 'pdfjsLib']
 };
-var PDF_WORKER = ['https://unpkg.com/pdfjs-dist@3.11.174/build/pdf.worker.min.js', 'sha384-SnzOobpRMLXZ52iJvZm/C0fYw0OQemTXzTjIsdsfMcrCtCEe9qgzxTd3RSklO5x2'];
+var PDF_WORKER = ['pdfjs/pdf.worker.min.js', 'pdfjs-dist@3.11.174/build/pdf.worker.min.js', 'sha384-SnzOobpRMLXZ52iJvZm/C0fYw0OQemTXzTjIsdsfMcrCtCEe9qgzxTd3RSklO5x2'];
 var libP = {};
+function fetchFirst(urls, integ) { var i = 0; return (function next() { if (i >= urls.length) return Promise.reject(new Error('worker')); var u = urls[i++]; return fetch(u, { integrity: integ }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.blob(); }).catch(next); })(); }
 LU.lib = function (n) {
-  var d = LIBS[n]; if (window[d[2]]) return Promise.resolve(window[d[2]]); if (libP[n]) return libP[n];
-  libP[n] = new Promise(function (res, rej) { var s = document.createElement('script'); s.src = d[0]; s.integrity = d[1]; s.crossOrigin = 'anonymous'; s.onload = function () { res(window[d[2]]); }; s.onerror = function () { libP[n] = null; rej(new Error('Pustaka ' + n + ' tidak dapat dimuat (offline atau diblokir). Buka sekali saat online agar tersimpan.')); }; document.head.appendChild(s); });
-  if (n === 'pdfjs') libP[n] = libP[n].then(function (lib) { return fetch(PDF_WORKER[0], { integrity: PDF_WORKER[1] }).then(function (r) { return r.blob(); }).then(function (b) { lib.GlobalWorkerOptions.workerSrc = URL.createObjectURL(b); return lib; }).catch(function () { return lib; }); });
+  var d = LIBS[n]; if (window[d[3]]) return Promise.resolve(window[d[3]]); if (libP[n]) return libP[n];
+  libP[n] = LU.loadScript(LU.libUrls(d[0], d[1]), d[2], n).then(function () { return window[d[3]]; }, function (e) { libP[n] = null; throw e; });
+  if (n === 'pdfjs') libP[n] = libP[n].then(function (lib) { return fetchFirst(LU.libUrls(PDF_WORKER[0], PDF_WORKER[1]), PDF_WORKER[2]).then(function (b) { lib.GlobalWorkerOptions.workerSrc = URL.createObjectURL(b); return lib; }).catch(function () { return lib; }); });
   return libP[n];
 };
 
