@@ -108,8 +108,8 @@
  */
 var APP = {
   NAME: 'KebunRakyat SPMS',
-  VERSION: '1.3.3',
-  BUILD: '2026-11-26',
+  VERSION: '1.3.4',
+  BUILD: '2026-12-02',
   SCHEMA_VERSION: 1,
   CELL_LIMIT: 45000,          // batas aman (< 50.000 karakter per sel)
   SS_CELL_LIMIT: 20000000,    // batas 20 juta sel per spreadsheet (Google, GA 10 Sep 2026; dulu 10 juta)
@@ -1034,7 +1034,7 @@ function handlers_() {
     changePassword: h_changePassword, updateProfile: h_updateProfile,
     list: h_list, get: h_get, save: h_save, remove: h_remove, bulkSave: h_bulkSave,
     saveSurvey: h_saveSurvey, surveyPoints: h_surveyPoints, parcelQA: h_parcelQA, parcelTransition: h_parcelTransition, parcelVersions: h_parcelVersions,
-    treeHistory: h_treeHistory, replaceTree: h_replaceTree, moveTrees: h_moveTrees, bulkRemove: h_bulkRemove,
+    treeHistory: h_treeHistory, pestInfo: h_pestInfo, replaceTree: h_replaceTree, moveTrees: h_moveTrees, bulkRemove: h_bulkRemove,
     gisLayers: h_gisLayers, exportData: h_exportData, dashboard: h_dashboard,
     uploadMedia: h_uploadMedia, getMedia: h_getMedia, mediaUpdate: h_mediaUpdate, mediaRemove: h_mediaRemove,
     stockBalances: h_stockBalances, journalPost: h_journalPost, journalReverse: h_journalReverse, quickTxn: h_quickTxn,
@@ -1452,6 +1452,14 @@ function h_treeHistory(ctx, p) {
   var prev = Db.all('Pohon').filter(function (x) { return x.replaced_by === t.code && x.org_id === t.org_id; }).map(function (x) { return { id: x.id, code: x.code, status: x.status }; });
   return { tree: t, events: byTree('EventPohon'), harvests: byTree('Panen'), fert: byTree('Pemupukan'), pests: byTree('HamaPenyakit'), activities: acts, media: media, previous: prev };
 }
+/** Info kasus hama/penyakit untuk popup peta: data, kode bidang/pohon, foto. */
+function h_pestInfo(ctx, p) {
+  need_(ctx, 'pest', 'R'); var x = Db.get('HamaPenyakit', p.id);
+  if (!x || x.deleted == 1 || !canTouch_(ctx, 'HamaPenyakit', x)) throw new Error('Data hama/penyakit tidak ditemukan.');
+  var b = x.parcel_id ? Db.get('Bidang', x.parcel_id) : null, t = x.tree_id ? Db.get('Pohon', x.tree_id) : null;
+  var media = can_(ctx, 'media', 'R') ? Db.all('Media').filter(function (m) { return m.entity === 'HamaPenyakit' && m.entity_id === x.id && m.deleted != 1; }) : [];
+  return { pest: x, parcel_code: b ? b.code : '', tree_code: t ? t.code : '', media: media };
+}
 function h_replaceTree(ctx, p) {
   need_(ctx, 'tree', 'U'); need_(ctx, 'tree', 'C');
   var t = Db.get('Pohon', p.id);
@@ -1480,7 +1488,7 @@ function h_gisLayers(ctx, p) {
   var pests = can_(ctx, 'pest', 'R') ? scopeRows_(ctx, 'HamaPenyakit', Db.all('HamaPenyakit')).filter(function (x) { return x.status !== 'Selesai'; }).map(function (x) {
     var lat = x.lat, lng = x.lng;
     if ((!lat || !lng) && x.tree_id) { var t = Db.get('Pohon', x.tree_id); if (t) { lat = t.lat; lng = t.lng; } }
-    return lat && lng ? [x.id, x.name, num_(lat), num_(lng), x.severity, x.kind] : null; }).filter(Boolean) : [];
+    return lat && lng ? [x.id, x.name, num_(lat), num_(lng), x.severity, x.kind, x.status || '', x.date || '', x.parcel_id || '', x.tree_id || ''] : null; }).filter(Boolean) : [];
   var fertTrees = {};
   if (can_(ctx, 'fert', 'R')) scopeRows_(ctx, 'Pemupukan', Db.all('Pemupukan')).forEach(function (f) { if (f.tree_id) fertTrees[f.tree_id] = f.date; else fertTrees['P:' + f.parcel_id] = f.date; });
   return { parcels: { type: 'FeatureCollection', features: feats }, trees: trees, pests: pests, fert: fertTrees };

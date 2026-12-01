@@ -128,6 +128,8 @@ table.tbl{width:100%;border-collapse:collapse;font-size:13px}.tbl th{position:st
 .map-tools button.on{background:var(--pri);color:#fff;border-color:var(--pri)}
 .map-layers{top:10px;left:56px;max-width:min(320px,calc(100vw - 120px));max-height:calc(100% - 20px);overflow:auto;font-size:13px}
 .map-layers label{display:flex;gap:6px;align-items:center;margin:4px 0;font-weight:400}.map-layers input[type=checkbox],.map-layers input[type=radio]{width:auto;min-height:auto}
+.new-pt{width:40px;height:40px;border-radius:50%;border:3px solid #2e7d32;animation:newpt 1.2s ease-out infinite}.new-pt.pest{border-color:#c0392b}@keyframes newpt{0%{transform:scale(.3);opacity:1}100%{transform:scale(1.4);opacity:0}}
+.pest-pop .gal{grid-template-columns:repeat(2,1fr);gap:6px}.pest-pop .gal img{height:80px}
 .survey-bar{left:10px;right:10px;bottom:10px;display:flex;flex-direction:column;gap:8px}
 #mapWrap .survey-bar{z-index:1001}#mapWrap:has(>.survey-bar:not(:empty):not(.hidden)) .leaflet-bottom{margin-bottom:var(--sbh,112px);transition:margin .2s}
 .survey-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;text-align:center}.survey-stats b{display:block;font-size:16px}.survey-stats span{font-size:11px;color:var(--mut)}
@@ -199,12 +201,12 @@ table.tbl{width:100%;border-collapse:collapse;font-size:13px}.tbl th{position:st
   <div id="lightbox" class="hidden"><div class="lb-stage"><img id="lbImg" alt=""></div>
     <div class="lb-bar"><button onclick="UI.zoomBy(1.3)">＋</button><button onclick="UI.zoomBy(1/1.3)">－</button><button onclick="UI.zoomReset()">⟲</button><button onclick="UI.zoomClose()">✕</button></div></div>
 
-  <script src="config.js?v=133-1"></script>
-<script src="supabase.js?v=133-1"></script>
-<script src="engine.js?v=133-1"></script>
-<script src="supa-api.js?v=133-1"></script>
+  <script src="config.js?v=134-1"></script>
+<script src="supabase.js?v=134-1"></script>
+<script src="engine.js?v=134-1"></script>
+<script src="supa-api.js?v=134-1"></script>
 <script>if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(function () {});</script>
-<script>window.BOOT = {"version": "1.3.3 \u00b7 Supabase", "build": "133-1", "name": "KebunRakyat SPMS", "brand": {"title": "KebunRakyat SPMS", "subtitle": "Manajemen Perkebunan Rakyat"}};</script>
+<script>window.BOOT = {"version": "1.3.4 \u00b7 Supabase", "build": "134-1", "name": "KebunRakyat SPMS", "brand": {"title": "KebunRakyat SPMS", "subtitle": "Manajemen Perkebunan Rakyat"}};</script>
   <script>
 /* ===== JsCore: state, API, router (tombol Back), tema, login/logout ===== */
 'use strict';
@@ -335,7 +337,7 @@ var Router = {
   },
   init: function () {
     var handler = function (st) {
-      if (UI._skipPop) { UI._skipPop = false; return; }
+      if (UI._skipPop > 0) { UI._skipPop--; if (!UI._skipPop) UI.flushQ(); return; }
       if (S.modalDepth > 0) { UI.closeTopModal(true); return; }
       if (UI.lbOpen) { UI.zoomClose(true); return; }
       if ($('#side').classList.contains('open')) { UI.drawer(false); }
@@ -522,11 +524,11 @@ var UI = {
     mask.innerHTML = '<div class="mdl' + (opt.wide ? ' wide' : '') + '"><div class="mdl-h"><h3>' + esc(title) + '</h3><button class="icon-btn" data-x>' + ic('x') + '</button></div><div class="mdl-b">' + html + '</div>' +
       ((opt.actions || []).length ? '<div class="mdl-f"></div>' : '') + '</div>';
     $('#modals').appendChild(mask);
-    S.modalDepth++; Router.push({ v: S.view, p: S.params, modal: 1 });
+    S.modalDepth++; UI.pushModal({ v: S.view, p: S.params, modal: 1 });
     var closed = false;
     var close = function (fromBack) {
       if (closed) return; closed = true; mask.remove(); S.modalDepth = Math.max(0, S.modalDepth - 1);
-      if (!fromBack) { var h = Router.hist(); if (h) { /* GAS: ganti state agar tidak menumpuk */ h.replace({ v: S.view, p: S.params }, {}, S.view); } else { UI._skipPop = true; history.back(); } }
+      if (!fromBack) { var h = Router.hist(); if (h) { /* GAS: ganti state agar tidak menumpuk */ h.replace({ v: S.view, p: S.params }, {}, S.view); } else { UI._skipPop = (UI._skipPop || 0) + 1; history.back(); } }
       if (opt.onClose) opt.onClose();
     };
     mask._close = close;
@@ -540,6 +542,12 @@ var UI = {
     });
     return { el: mask.querySelector('.mdl-b'), close: close, root: mask };
   },
+  /** Jendela dibuka tepat setelah jendela lain ditutup: tunggu 'Kembali' yang tertunda selesai dulu, agar riwayat tidak bergeser (dulu bisa keluar halaman). */
+  pushModal: function (st) {
+    if (UI._skipPop > 0 && !Router.hist()) { (UI._q = UI._q || []).push(st); clearTimeout(UI._qt); UI._qt = setTimeout(UI.flushQ, 600); }
+    else Router.push(st);
+  },
+  flushQ: function () { var q = UI._q || []; UI._q = []; clearTimeout(UI._qt); q.forEach(function (st) { Router.push(st); }); },
   closeTopModal: function (fromBack) { var m = $$('#modals .mdl-mask').pop(); if (m) m._close(fromBack); },
   confirm: function (msg, okLabel, danger) {
     return new Promise(function (res) {
@@ -572,7 +580,7 @@ var UI = {
   },
   zoomBy: function (f) { var z = UI._z; z.s = Math.min(8, Math.max(1, z.s * f)); if (z.s === 1) { z.x = 0; z.y = 0; } UI._applyZ(); },
   zoomReset: function () { UI._z = { s: 1, x: 0, y: 0 }; UI._applyZ(); },
-  zoomClose: function (fromBack) { $('#lightbox').classList.add('hidden'); if (UI.lbOpen && !fromBack) { var h = Router.hist(); if (h) h.replace({ v: S.view, p: S.params }, {}, S.view); else { UI._skipPop = true; history.back(); } } UI.lbOpen = false; },
+  zoomClose: function (fromBack) { $('#lightbox').classList.add('hidden'); if (UI.lbOpen && !fromBack) { var h = Router.hist(); if (h) h.replace({ v: S.view, p: S.params }, {}, S.view); else { UI._skipPop = (UI._skipPop || 0) + 1; history.back(); } } UI.lbOpen = false; },
   _applyZ: function () { var z = UI._z; $('#lbImg').style.transform = 'translate(' + z.x + 'px,' + z.y + 'px) scale(' + z.s + ')'; },
   _wireZoom: function (lb, img) {
     var pts = {}, start = null, lastTap = 0;
@@ -638,6 +646,7 @@ var UI = {
         { label: 'Batal', onClick: function (el, c) { c(); resolve(null); } },
         { label: ic('check') + ' Simpan', cls: 'primary', onClick: function (el, close, btn) {
           var data = UI.readForm(el, ent); if (row.id) data.id = row.id;
+          (opt.hide || []).forEach(function (k) { if (data[k] === undefined && row[k] !== undefined && row[k] !== null && row[k] !== '') data[k] = row[k]; });   // kolom tersembunyi (mis. Pohon pada Riwayat) tetap ikut tersimpan
           if (opt.before) data = opt.before(data, el) || data;
           var miss = s.fields.filter(function (f) { return f[3] && f[2] !== 'bool' && f[2] !== 'hidden' && f[2] !== 'geom' && !fields.every(function (x) { return x[0] !== f[0]; }) && (data[f[0]] === '' || data[f[0]] === undefined); });
           if (miss.length) { $('#fmErr', el).textContent = 'Wajib diisi: ' + miss.map(function (f) { return f[1]; }).join(', '); return; }
@@ -983,7 +992,9 @@ Views.treeForm = function (row, defaults) {
     $('form', el).appendChild(b);
     var pc = $('[name=parcel_id]', el), cm = $('[name=commodity_id]', el), code = $('[name=code]', el);
     pc.addEventListener('change', function () { var bd = (Data.peek('Bidang') || []).filter(function (x) { return x.id === pc.value; })[0]; if (bd && bd.commodity_id && !cm.value) cm.value = bd.commodity_id;
-      if (!code.value) { var n = (Data.peek('Pohon') || []).filter(function (t) { return t.parcel_id === pc.value; }).length + 1; code.value = (bd ? bd.code + '-' : 'TR-') + ('0000' + n).slice(-4); } });
+      if (!row && (!code.value || code.dataset.auto === code.value)) {   // kode otomatis: lanjut dari nomor terbesar (data pohon dimuat dulu bila belum) → tidak bentrok
+        var pre = bd ? bd.code : 'TR', want = pc.value;
+        Data.nextTreeNo(bd || { id: '', code: 'TR' }).then(function (n) { if (pc.value !== want || (code.value && code.dataset.auto !== code.value)) return; code.value = code.dataset.auto = pre + '-' + ('0000' + (n + 1)).slice(-4); }).catch(function () {}); } });
     if (pc.value) pc.dispatchEvent(new Event('change'));
   } });
 };
@@ -1528,10 +1539,11 @@ MapV.init = function (p) {
   var tools = [['layers', 'Layer & legenda', function () { $('#mLay').classList.toggle('hidden'); }], ['locate', 'Posisi saya / ikuti GPS', function (b) { Track.toggleFollow(map, b); }],
     ['zoom', 'Zoom ke bidang / layer', MapV.zoomMenu], ['search', 'Cari / perintah AI', MapV.search], ['ruler', 'Ukur jarak/luas', function (b) { MapV.toolMeasure(b); }]];
   if (can('parcel', 'U') || can('survey', 'C')) tools.push(['parcel', 'Gambar batas bidang', function (b) { MapV.toolDraw(b); }]);
-  if (can('tree', 'C')) tools.push(['tree', 'Tambah pohon (ketuk peta)', function (b) { MapV.toolTree(b); }], ['grid', 'Generator grid tanam', MapV.gridGen]);
+  if (can('tree', 'C')) tools.push(['tree', 'Tambah pohon (ketuk peta / posisi GPS)', function (b) { MapV.toolTree(b); }], ['grid', 'Generator grid tanam', MapV.gridGen]);
+  if (can('pest', 'C')) tools.push(['bug', 'Laporkan hama/penyakit (ketuk peta / posisi GPS)', function (b) { MapV.toolPest(b); }]);
   if (can('tree', 'U')) tools.push(['move', 'Geser posisi pohon (cocokkan dengan foto udara)', function (b) { MapV.toolMove(b); }]);
   tools.push(['up', 'Impor SHP / GeoJSON / KML', GeoIO.importDialog], ['dl', 'Ekspor SHP / GeoJSON / KML / Excel', MapV.exportMenu], ['print', 'Cetak peta PDF', function () { MapPrint.open(); }]);
-  $('#mTools').innerHTML = tools.map(function (t, i) { return '<button title="' + t[1] + '" data-t="' + i + '">' + ic(t[0]) + '</button>'; }).join('');
+  $('#mTools').innerHTML = tools.map(function (t, i) { return '<button title="' + t[1] + '" data-t="' + i + '" data-tool="' + t[0] + '">' + ic(t[0]) + '</button>'; }).join('');
   $$('#mTools [data-t]').forEach(function (b) { b.onclick = function () { tools[Number(b.dataset.t)][2](b); }; });
   MapV.panel();
   PMT.attach(map, 'map').then(MapV.panel);
@@ -1552,7 +1564,7 @@ MapV.panel = function () {
     '<b>Bidang (status QA)</b>' + Object.keys(STY.parcel).slice(0, 7).map(function (k) { return '<div><span class="swatch" style="border:2px solid ' + STY.parcel[k] + ';background:' + STY.parcel[k] + '33"></span> ' + STATUS_LABEL[k] + '</div>'; }).join('') + '</div>';
   $('#mLay').innerHTML = '<div class="row"><b class="sp">Layer</b><button class="ghost sm" onclick="$(\'#mLay\').classList.add(\'hidden\')">✕</button></div><b class="tiny">Peta dasar</b>' +
     Object.keys(BASEMAPS).map(function (k) { return '<label><input type="radio" name="bm" value="' + k + '"' + (st.base === k ? ' checked' : '') + '> ' + BASEMAPS[k][0] + '</label>'; }).join('') +
-    '<b class="tiny">Data</b>' + chk('parcels', 'Batas bidang') + chk('labels', 'Label kode bidang') + chk('trees', 'Titik pohon') + chk('pests', 'Kasus hama/penyakit') +
+    '<b class="tiny">Data</b>' + chk('parcels', 'Batas bidang') + chk('labels', 'Label kode bidang') + chk('trees', 'Titik pohon') + chk('pests', 'Kasus hama/penyakit (belum selesai)') +
     '<label>Warna pohon<select data-m="tmode"><option value="health">Kesehatan</option><option value="prod">Produktivitas</option><option value="age">Umur</option><option value="fert">Riwayat pemupukan</option></select></label>' + legend +
     (MapV.hl ? '<button class="btn sm block" onclick="MapV.clearHL()">Hapus sorotan (' + MapV.hl.ids.length + ')</button>' : '') + '<hr style="border:0;border-top:1px solid var(--bd)">' + PMT.panelHtml('map');
   $('[data-m=tmode]').value = st.tmode;
@@ -1585,14 +1597,16 @@ MapV.drawLayers = function () {
       if (useOrg && !parcelsOk[t[7]]) return;
       var h = hl && hl.layer === 'trees' && hset[t[0]];
       L.circleMarker([t[2], t[3]], { radius: h ? 7 : 4.5, weight: h ? 3 : 1, color: h ? '#ff00ff' : '#fff', fillColor: treeColor(t, mode, d.fert || {}), fillOpacity: .95 })
-        .on('click', function (e) { L.DomEvent.stop(e); if (MapV.tool && MapV.tool.name === 'move') return MapV.tool.toggle(t); if (MapV.tool && MapV.tool.click) return MapV.tool.click(e); L.popup().setLatLng([t[2], t[3]]).setContent('<div class="pop-t">' + esc(t[1]) + '</div><div class="pop-r"><span>Kesehatan</span>' + UI.pill(t[4]) + '</div><div class="pop-r"><span>Produktivitas</span>' + UI.pill(t[8]) + '</div><div class="pop-r"><span>Status</span>' + UI.pill(t[5]) + '</div><button class="btn sm block" onclick="Views.treeDetail(\'' + t[0] + '\')">Profil pohon</button>' + (can('tree', 'U') ? '<button class="btn sm block" onclick="MapV.map.closePopup();MapV.toolMove(null,[\'' + t[0] + '\'])">' + ic('move') + ' Geser posisi</button>' : '') + '').openOn(map); })
+        .on('click', function (e) { L.DomEvent.stop(e); if (MapV.tool && MapV.tool.name === 'move') return MapV.tool.toggle(t); if (MapV.tool && MapV.tool.click) return MapV.tool.click(e, t); L.popup().setLatLng([t[2], t[3]]).setContent('<div class="pop-t">' + esc(t[1]) + '</div><div class="pop-r"><span>Kesehatan</span>' + UI.pill(t[4]) + '</div><div class="pop-r"><span>Produktivitas</span>' + UI.pill(t[8]) + '</div><div class="pop-r"><span>Status</span>' + UI.pill(t[5]) + '</div><button class="btn sm block" onclick="Views.treeDetail(\'' + t[0] + '\')">Profil pohon</button>' + (can('tree', 'U') ? '<button class="btn sm block" onclick="MapV.map.closePopup();MapV.toolMove(null,[\'' + t[0] + '\'])">' + ic('move') + ' Geser posisi</button>' : '') + '').openOn(map); })
         .addTo(g);
     });
     MapV.lyr.trees = g.addTo(map);
   }
   if (MapV.st.pests && d.pests.length) {
-    MapV.lyr.pests = L.layerGroup(d.pests.map(function (x) { var c = x[4] === 'Berat' ? '#c0392b' : x[4] === 'Sedang' ? '#e67e22' : '#f1c40f';
-      return L.circleMarker([x[2], x[3]], { radius: 9, color: c, weight: 3, fillOpacity: 0, dashArray: '3 3' }).bindPopup('<div class="pop-t">' + esc(x[5]) + ': ' + esc(x[1]) + '</div>Tingkat: ' + esc(x[4])); })).addTo(map);
+    var okP = {}, orgP = S.boot.scope === 'all' && S.orgId; feats.forEach(function (f) { okP[f.properties.id] = 1; });
+    MapV.lyr.pests = L.layerGroup(d.pests.filter(function (x) { return !orgP || !x[8] || okP[x[8]]; }).map(function (x) { var c = x[4] === 'Berat' ? '#c0392b' : x[4] === 'Sedang' ? '#e67e22' : '#f1c40f', h = hl && hl.layer === 'pests' && hset[x[0]];
+      return L.circleMarker([x[2], x[3]], { radius: h ? 12 : 10, color: h ? '#ff00ff' : c, weight: 3, fillColor: c, fillOpacity: .25, dashArray: '4 3' })
+        .on('click', function (e) { L.DomEvent.stop(e); if (MapV.tool && MapV.tool.click) return MapV.tool.click(e); MapV.pestPopup(x); }); })).addTo(map);
   }
 };
 function orgFilterGeo(fs) { if (!(S.boot.scope === 'all' && S.orgId)) return fs;   // org_id ikut di setiap fitur → tidak bergantung cache daftar Bidang (dulu kosong setelah simpan batas)
@@ -1651,14 +1665,91 @@ MapV.toolDraw = function (btn) {
     Survey.saveDialog(pts.map(function (p, i) { return { lat: p[1], lng: p[0], kind: 'vertex', ts: new Date().toISOString() }; }), { method: 'Digitasi', started_at: new Date().toISOString() }, function () { MapV.stopTool(); MapV.reload(); }); };
   MapV.tool = { name: 'draw', click: click, stop: function () { MapV.map.off('click', click); MapV.map.removeLayer(mk); MapV.map.removeLayer(poly); bar.remove(); } };
 };
-MapV.toolTree = function (btn) {
-  if (MapV.tool && MapV.tool.name === 'tree') return MapV.stopTool();
-  MapV.stopTool(); btn.classList.add('on'); UI.toast('Ketuk lokasi pohon di peta.', 'ok');
-  var click = function (e) {
-    var pt = [e.latlng.lng, e.latlng.lat], par = (MapV.data.parcels.features.filter(function (f) { return Geo.rings(f.geometry).some(function (r) { return Geo.pip(pt, r); }); })[0] || {}).properties;
-    Views.treeForm(null, { lat: Math.round(pt[1] * 1e7) / 1e7, lng: Math.round(pt[0] * 1e7) / 1e7, parcel_id: par ? par.id : '' }).then(function (x) { if (x) MapV.reload(); });
+/* ---------- Tambah pohon / laporkan hama-penyakit: ketuk peta ATAU pakai posisi GPS ---------- */
+MapV.toolTree = function (btn) { MapV.toolPlace(btn, 'tree'); };
+MapV.toolPest = function (btn) { MapV.toolPlace(btn, 'pest'); };
+MapV.parcelAt = function (lat, lng) { var pt = [lng, lat]; return (orgFilterGeo(MapV.data.parcels.features).filter(function (f) { return Geo.rings(f.geometry).some(function (r) { return Geo.pip(pt, r); }); })[0] || {}).properties; };
+MapV.toolPlace = function (btn, kind) {
+  var name = kind === 'tree' ? 'tree' : 'pest';
+  if (MapV.tool && MapV.tool.name === name) return MapV.stopTool();
+  MapV.stopTool(); btn = btn || $$('#mTools [data-tool=' + name + ']')[0]; if (btn) btn.classList.add('on');
+  var map = MapV.map, mk = L.layerGroup().addTo(map), busy = false, lbl = kind === 'tree' ? 'pohon' : 'kasus hama/penyakit';
+  var bar = document.createElement('div'); bar.className = 'map-panel survey-bar';
+  bar.innerHTML = '<div class="tiny" id="plInfo"><b>' + (kind === 'tree' ? ic('tree', 16) + ' Tambah pohon' : ic('bug', 16) + ' Laporkan hama/penyakit') + '</b>: ketuk lokasinya di peta' + (kind === 'pest' ? ' (ketuk titik pohon untuk menautkan pohon)' : '') + ', atau pakai posisi GPS Anda.</div>' +
+    '<div class="row" style="gap:6px"><button class="btn sm primary" id="plG" style="flex:1;max-width:340px">' + ic('locate') + ' Pakai posisi GPS saya</button><button class="btn sm" id="plX">Selesai</button></div>';
+  $('#mapWrap').appendChild(bar); $('#mapWrap').style.setProperty('--sbh', (bar.offsetHeight + 14) + 'px');
+  var put = function (lat, lng, acc, tree) {
+    if (busy) return; busy = true; lat = Math.round(lat * 1e7) / 1e7; lng = Math.round(lng * 1e7) / 1e7;
+    mk.clearLayers(); if (acc) L.circle([lat, lng], { radius: acc, color: '#1e88e5', weight: 1, fillOpacity: .12, interactive: false }).addTo(mk);
+    L.circleMarker([lat, lng], { radius: 8, color: '#fff', weight: 3, fillColor: kind === 'tree' ? '#2e7d32' : '#c0392b', fillOpacity: 1, interactive: false }).addTo(mk);
+    var par = MapV.parcelAt(lat, lng), done = function (x) { busy = false; mk.clearLayers(); if (x) MapV.afterPlace(kind, x, lat, lng); };
+    if (kind === 'tree') return Views.treeForm(null, { lat: lat, lng: lng, parcel_id: par ? par.id : '' }).then(done);
+    MapV.pestForm({ lat: lat, lng: lng, parcel_id: par ? par.id : (tree ? tree[7] : ''), farmer_id: par && par.farmer_id ? par.farmer_id : '', tree_id: tree ? tree[0] : '' }, tree, acc).then(done);
   };
-  MapV.map.on('click', click); MapV.tool = { name: 'tree', click: click, stop: function () { MapV.map.off('click', click); } };
+  var click = function (e, tree) {
+    if (kind === 'pest' && !tree && MapV.st.trees) {   // ketukan jari meleset sedikit / tertutup lingkaran kasus lain → pakai pohon terdekat (≤ 14 px)
+      var cp = map.latLngToContainerPoint(e.latlng), best = 14 * 14;
+      MapV.data.trees.forEach(function (t) { var q = map.latLngToContainerPoint([t[2], t[3]]), d2 = (q.x - cp.x) * (q.x - cp.x) + (q.y - cp.y) * (q.y - cp.y); if (d2 <= best) { best = d2; tree = t; } });
+    }
+    if (tree && kind === 'pest') return put(Number(tree[2]), Number(tree[3]), 0, tree); put(e.latlng.lat, e.latlng.lng, 0); };
+  $('#plG').onclick = function () {
+    var b = this, c = Track.last;
+    if (c && Track.watch !== null && c.accuracy <= 30) return put(c.latitude, c.longitude, c.accuracy);   // GPS sedang aktif → pakai posisi terakhir
+    b.disabled = true; b.innerHTML = ic('locate') + ' Mencari GPS…';
+    Geo.once(20000).then(function (pt) {
+      UI.toast('Posisi GPS ±' + nf(pt.acc, 1) + ' m' + (pt.acc > 10 ? ' — akurasi rendah, tunggu sebentar di tempat terbuka lalu ulangi bila perlu.' : ''), pt.acc <= 5 ? 'ok' : 'warn', 5000);
+      map.setView([pt.lat, pt.lng], Math.max(map.getZoom(), 19)); put(pt.lat, pt.lng, pt.acc);
+    }).catch(function (e) { UI.toast(e.message, 'bad'); }).then(function () { b.disabled = false; b.innerHTML = ic('locate') + ' Pakai posisi GPS saya'; });
+  };
+  $('#plX').onclick = function () { MapV.stopTool(); };
+  map.on('click', click);
+  MapV.tool = { name: name, click: click, stop: function () { map.off('click', click); mk.remove(); bar.remove(); $('#mapWrap').style.removeProperty('--sbh'); } };
+};
+/** Setelah tersimpan: muat ulang layer, pusatkan & tandai titik baru agar langsung terlihat. */
+MapV.afterPlace = function (kind, row, lat, lng) {
+  var map = MapV.map; if (!map) return;
+  map.setView([lat, lng], Math.max(map.getZoom(), 19));
+  var pulse = L.marker([lat, lng], { interactive: false, zIndexOffset: 900, icon: L.divIcon({ className: '', html: '<div class="new-pt ' + kind + '"></div>', iconSize: [40, 40], iconAnchor: [20, 20] }) }).addTo(map);
+  setTimeout(function () { map.removeLayer(pulse); }, 6000);
+  if (row._queued) { UI.toast('Tersimpan di antrean offline — titik muncul di peta setelah sinkron.', 'warn', 6000); return; }
+  if (kind === 'tree' && !MapV.st.trees) { MapV.st.trees = 1; LS.set('mapst', MapV.st); MapV.panel(); }
+  if (kind === 'pest' && !MapV.st.pests) { MapV.st.pests = 1; LS.set('mapst', MapV.st); MapV.panel(); }
+  MapV.reload();
+  if (kind === 'pest' && can('media', 'C')) UI.confirm('Kasus tersimpan. Tambahkan foto gejala sekarang?', 'Ambil / pilih foto').then(function (ok) {
+    if (ok) Media.capture('HamaPenyakit', row.id, row.kind === 'Hama' ? 'Hama' : 'Penyakit', function () { UI.toast('Foto terlampir — ketuk titik kasus di peta untuk melihat.', 'ok'); }); });
+};
+MapV.pestForm = function (defaults, tree, acc) {
+  var hide = ['tree_id', 'lat', 'lng'];
+  return UI.form('HamaPenyakit', null, { defaults: Object.assign({ status: 'Terbuka' }, defaults), hide: hide,
+    extraHtml: '<p class="tiny muted" id="pfLoc">' + ic('locate', 14) + ' Lokasi: ' + nf(defaults.lat, 7) + ', ' + nf(defaults.lng, 7) + (acc ? ' (GPS ±' + nf(acc, 1) + ' m)' : '') + (tree ? ' · pohon <b>' + esc(tree[1]) + '</b>' : '') + '</p>',
+    after: function (el) { var pc = $('[name=parcel_id]', el), fm = $('[name=farmer_id]', el);
+      if (pc && fm) pc.addEventListener('change', function () { var f = orgFilterGeo(MapV.data.parcels.features).filter(function (x) { return x.properties.id === pc.value; })[0]; if (f && f.properties.farmer_id && !fm.value) fm.value = f.properties.farmer_id; }); } });
+};
+/** Popup kasus hama/penyakit: info + foto (seperti popup pohon). */
+MapV.pestPopup = function (x) {
+  var box = document.createElement('div'), sev = x[4], par = (orgFilterGeo(MapV.data.parcels.features).filter(function (f) { return f.properties.id === x[8]; })[0] || {}).properties;
+  box.className = 'pest-pop';
+  box.innerHTML = '<div class="pop-t">' + ic('bug', 15) + ' ' + esc(x[5]) + ': ' + esc(x[1]) + '</div><div class="pop-r"><span>Tingkat serangan</span>' + UI.pill(sev) + '</div>' +
+    (x[6] ? '<div class="pop-r"><span>Status</span>' + UI.pill(x[6]) + '</div>' : '') + (x[7] ? '<div class="pop-r"><span>Tanggal</span><b>' + fdate(x[7]) + '</b></div>' : '') +
+    (par ? '<div class="pop-r"><span>Bidang</span><b>' + esc(par.code) + '</b></div>' : '') + '<div data-more class="tiny muted" style="margin:4px 0">Memuat detail &amp; foto…</div>' +
+    '<div class="row" style="gap:4px;flex-wrap:wrap;margin-top:6px">' + (can('pest', 'U') ? '<button class="btn sm" data-pa="edit">' + ic('edit') + ' Ubah</button>' : '') +
+    (can('media', 'C') ? '<button class="btn sm" data-pa="photo">' + ic('photo') + ' Tambah foto</button>' : '') + (x[9] ? '<button class="btn sm" data-pa="tree">' + ic('tree') + ' Pohon</button>' : '') + '</div>';
+  var pop = L.popup({ maxWidth: 280, minWidth: 220 }).setLatLng([x[2], x[3]]).setContent(box).openOn(MapV.map), full = null;
+  var load = function () {
+    api('pestInfo', { id: x[0] }, { silent: true }).then(function (r) { full = r.pest; var p = r.pest, md = r.media || [];
+      $('[data-more]', box).className = 'tiny'; $('[data-more]', box).innerHTML = (r.tree_code ? '<div class="pop-r"><span>Pohon</span><b>' + esc(r.tree_code) + '</b></div>' : '') +
+        (p.symptoms ? '<div><b>Gejala:</b> ' + esc(p.symptoms) + '</div>' : '') + (p.treatment ? '<div><b>Penanganan:</b> ' + esc(p.treatment) + '</div>' : '') +
+        (md.length ? '<div class="gal pest-gal" style="margin-top:6px">' + md.map(function (m) { return '<figure data-mid="' + esc(m.id) + '">' + Media.editBtn(m) + '<img src="' + (m.thumb || '') + '" alt=""><figcaption>' + esc(m.category) + ' · ' + fdate(m.captured_at) + '</figcaption></figure>'; }).join('') + '</div>' : '<div class="muted">Belum ada foto.</div>');
+      $$('[data-mid]', box).forEach(function (f) { f.onclick = function () { Media.open(f.dataset.mid, f.querySelector('img').src); }; });
+      Media.wireEdit(box, md); pop.update();
+    }).catch(function (e) { $('[data-more]', box).textContent = e.message; });
+  };
+  load();
+  $$('[data-pa]', box).forEach(function (b) { b.onclick = function () { var a = b.dataset.pa;
+    if (a === 'photo') Media.capture('HamaPenyakit', x[0], x[5] === 'Hama' ? 'Hama' : 'Penyakit', function () { if (MapV.map.hasLayer(pop)) load(); });
+    if (a === 'tree') { MapV.map.closePopup(); Views.treeDetail(x[9]); }
+    if (a === 'edit') (full ? Promise.resolve({ pest: full }) : api('pestInfo', { id: x[0] })).then(function (r) { MapV.map.closePopup(); return UI.form('HamaPenyakit', r.pest); }).then(function (y) { if (y) { Data.invalidate('HamaPenyakit'); MapV.reload(); } });
+  }; });
 };
 /* ---------- Info bidang (maptip) & zoom ---------- */
 MapV.parcelTip = function (p) {
@@ -3098,7 +3189,7 @@ Router.reg('about', { render: function (el) {
   el.innerHTML = vh('Tentang Aplikasi') + '<div class="grid g2"><div class="card"><div class="row" style="gap:14px"><img src="' + (S.boot.settings.brand.logo || App.defLogo()) + '" style="width:72px;height:72px;border-radius:16px;cursor:zoom-in" onclick="UI.zoom(this.src)"><div><h2 style="margin:0">' + esc(S.boot.settings.brand.title) + '</h2><div class="muted">' + esc(a.name) + '</div></div></div>' +
     '<div class="pop-r" style="margin-top:12px"><span>Versi aplikasi</span><b>' + esc(a.version) + '</b></div><div class="pop-r"><span>Build</span><b>' + esc(a.build) + '</b></div><div class="pop-r"><span>Lisensi</span><b>' + esc(L.label) + (L.exp ? ' · s/d ' + fdate(L.exp) : '') + '</b></div><div class="pop-r"><span>ID instalasi</span><b>' + esc(L.install_id) + '</b></div>' +
     '<div class="pop-r"><span>Antrean offline</span><b>' + S.queue.length + ' data</b></div><div class="row" style="margin-top:12px"><button class="btn" onclick="Legal.show(\'terms\')">Syarat & Ketentuan</button><button class="btn" onclick="Legal.show(\'privacy\')">Pemberitahuan Privasi</button>' + (S.queue.length ? '<button class="btn primary" onclick="Sync.flush()">Sinkronkan sekarang</button>' : '') + '</div></div>' +
-    '<div class="card"><h3>Riwayat versi</h3><p><b>1.3.3</b> — peta: teks sumber peta &amp; skala tidak lagi menutupi tombol; GPS dengan panah arah hadap perangkat (kompas) dan <b>Auto-center ON/OFF</b> (otomatis OFF saat peta digeser); Ukur Lahan: jejak GPS yang berpotongan sendiri (simpul kecil karena GPS goyang) dirapikan otomatis sehingga pengukuran bisa disimpan.</p><p><b>1.3.2</b> — perbaikan: setelah menyimpan batas bidang hasil gambar/ketuk di peta, bidang &amp; titik pohon tidak hilang lagi (tanpa perlu refresh); saat menggambar batas atau mengukur, ketukan di atas bidang/pohon yang sudah ada kini menambah titik (bukan membuka info).</p><p><b>1.3.1</b> — perbaikan: titik pohon kembali tampil di atas bidang lahan; cetak peta PDF kini dengan <b>pratinjau</b> halaman sebelum diunduh.</p><p><b>1.3.0</b> — peta: info lengkap bidang saat diklik (luas, keliling, petani, kebun, jumlah pohon) &amp; tombol Zoom ke bidang / layer / foto udara; Data Pohon: pilih banyak sekaligus, hapus terpilih, geser posisi pohon di peta (seret atau panah per 0,2–5 m, cocok untuk foto udara); foto: ubah kategori/keterangan &amp; hapus foto salah unggah.</p><p><b>1.2.1</b> — perbaikan: peta tidak error bila ada laporan hama tanpa koordinat; kode pohon otomatis (grid tanam / impor SHP) melanjutkan nomor terbesar sehingga tidak bentrok; ekspor GeoJSON tanpa fitur kosong; siap pindah foto ke Supabase.</p><p><b>1.2.0</b> — impor/ekspor Shapefile (SHP) di peta, impor/ekspor Excel di semua tabel data, pratinjau grid tanam langsung di peta, perbaikan simpan grid &amp; unggah foto/video/PDF untuk Super Admin, label koordinat cetak peta tidak terpotong, tombol Tes koneksi AI.</p><p><b>1.1.0</b> — layer foto udara drone PMTiles (online URL &amp; offline file besar), ortho ikut tercetak di PDF, menu Mode Lapangan, tombol mengambang PWA dapat digeser/diciutkan/disembunyikan.</p><p><b>1.0.0</b> (' + esc(a.build) + ') — rilis awal: multi-tenant RBAC, survei GPS/GNSS/RTK, peta GIS, digital tree + QR, dokumentasi, operasional, panen, inventori, keuangan double-entry, AI assistant, cetak peta PDF, PWA offline.</p>' +
+    '<div class="card"><h3>Riwayat versi</h3><p><b>1.3.4</b> — peta: tambah pohon dan laporkan hama/penyakit langsung di <b>posisi GPS</b> (atau ketuk peta; ketuk titik pohon untuk menautkan kasus ke pohon), titik baru langsung tampil &amp; ditandai; kasus hama/penyakit di peta kini bisa diklik untuk melihat info &amp; foto, ubah, dan tambah foto. Perbaikan: menyimpan Riwayat Pohon (Observasi) tidak lagi gagal "Pohon wajib diisi".</p><p><b>1.3.3</b> — peta: teks sumber peta &amp; skala tidak lagi menutupi tombol; GPS dengan panah arah hadap perangkat (kompas) dan <b>Auto-center ON/OFF</b> (otomatis OFF saat peta digeser); Ukur Lahan: jejak GPS yang berpotongan sendiri (simpul kecil karena GPS goyang) dirapikan otomatis sehingga pengukuran bisa disimpan.</p><p><b>1.3.2</b> — perbaikan: setelah menyimpan batas bidang hasil gambar/ketuk di peta, bidang &amp; titik pohon tidak hilang lagi (tanpa perlu refresh); saat menggambar batas atau mengukur, ketukan di atas bidang/pohon yang sudah ada kini menambah titik (bukan membuka info).</p><p><b>1.3.1</b> — perbaikan: titik pohon kembali tampil di atas bidang lahan; cetak peta PDF kini dengan <b>pratinjau</b> halaman sebelum diunduh.</p><p><b>1.3.0</b> — peta: info lengkap bidang saat diklik (luas, keliling, petani, kebun, jumlah pohon) &amp; tombol Zoom ke bidang / layer / foto udara; Data Pohon: pilih banyak sekaligus, hapus terpilih, geser posisi pohon di peta (seret atau panah per 0,2–5 m, cocok untuk foto udara); foto: ubah kategori/keterangan &amp; hapus foto salah unggah.</p><p><b>1.2.1</b> — perbaikan: peta tidak error bila ada laporan hama tanpa koordinat; kode pohon otomatis (grid tanam / impor SHP) melanjutkan nomor terbesar sehingga tidak bentrok; ekspor GeoJSON tanpa fitur kosong; siap pindah foto ke Supabase.</p><p><b>1.2.0</b> — impor/ekspor Shapefile (SHP) di peta, impor/ekspor Excel di semua tabel data, pratinjau grid tanam langsung di peta, perbaikan simpan grid &amp; unggah foto/video/PDF untuk Super Admin, label koordinat cetak peta tidak terpotong, tombol Tes koneksi AI.</p><p><b>1.1.0</b> — layer foto udara drone PMTiles (online URL &amp; offline file besar), ortho ikut tercetak di PDF, menu Mode Lapangan, tombol mengambang PWA dapat digeser/diciutkan/disembunyikan.</p><p><b>1.0.0</b> (' + esc(a.build) + ') — rilis awal: multi-tenant RBAC, survei GPS/GNSS/RTK, peta GIS, digital tree + QR, dokumentasi, operasional, panen, inventori, keuangan double-entry, AI assistant, cetak peta PDF, PWA offline.</p>' +
     '<h3>Komponen pihak ketiga</h3><ul class="tiny"><li>Leaflet 1.9.4 — BSD-2-Clause</li><li>jsPDF 2.5.1 — MIT</li><li>qrcode-generator 1.4.4 — MIT</li><li>jsQR 1.4.0 — Apache-2.0</li><li>PMTiles 4.5.0 (Protomaps) — BSD-3-Clause</li><li>Font Inter — SIL Open Font License 1.1</li><li>Data peta © OpenStreetMap contributors (ODbL); tiles OpenTopoMap (CC-BY-SA); citra © Esri & penyedia (sesuai ketentuan Esri)</li></ul>' +
     '<p class="tiny muted">Ikon antarmuka digambar khusus untuk aplikasi ini.</p></div></div>';
 } });
