@@ -20,7 +20,7 @@
 /* tautan verifikasi dokumen dari QR → halaman publik ringan (tanpa login) */
 (function () { try { var q = new URLSearchParams(location.search); if (q.get('verify')) location.replace('verify.html' + location.search); } catch (e) { } })();
 var PalmSupa = (function () {
-  var STAGE = '4', BUILD = '5-1';
+  var STAGE = '4', BUILD = '5-2';
   var PAGE = 1000, TTL = 45000, PAR = 4;
   var LATER = {}, MFA_PENDING = null;
   var NA = { trim: 1, archive: 1 };

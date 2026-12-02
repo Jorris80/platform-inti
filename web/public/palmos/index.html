@@ -127,7 +127,8 @@ tfoot td{font-weight:700;background:var(--soft)}
 .leaflet-container{font:inherit;background:var(--soft)}
 /* PRINT LAYOUT (gaya ArcGIS) */
 .flt{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 14px;padding:8px 10px;background:var(--card);border:1px solid var(--line);border-radius:12px}
-.flt select{flex:1 1 150px;min-width:0;max-width:260px}.flt-ico{font-size:14px;opacity:.65}.flt-x{flex:none}
+.flt select{flex:1 1 150px;min-width:0;max-width:260px}.flt-ico{font-size:14px;opacity:.65}.flt-x{flex:none}.flt select.flt-lock{-webkit-appearance:none;appearance:none;background:var(--soft) none;color:var(--text);font-weight:600;opacity:1;cursor:not-allowed}.flt-sc{border-color:color-mix(in srgb,var(--pri) 35%,var(--line))}
+.sc-pick{display:flex;flex-wrap:wrap;gap:4px 14px;max-height:220px;overflow:auto;padding:8px 10px;border:1px solid var(--line);border-radius:10px}.sc-pick .chk{margin:0}.sc-g{flex-basis:100%;font-weight:700;font-size:12px;color:var(--muted);margin-top:4px}
 .seg{display:inline-flex;flex-wrap:wrap;gap:4px;padding:4px;background:var(--soft);border-radius:12px;margin:4px 0 6px}.seg button{border:0;background:none;padding:7px 14px;border-radius:9px;font:inherit;font-weight:600;color:var(--muted);cursor:pointer}.seg button.on{background:var(--card);color:var(--pri);box-shadow:0 1px 3px rgba(0,0,0,.12)}
 .rchart{height:auto;max-height:300px}.rchart text{font-size:11px;fill:var(--muted)}.rchart .bv{fill:var(--text);font-weight:700;font-size:10.5px}.rchart .bs{font-size:9.5px}.rchart .bu{font-size:10px}
 .rchart .bar{fill:#1e88c8}.rchart .bar.md{fill:#1565a8}.rchart .bar.hv{fill:#c0392b}.rchart .bar.dry{fill:#d9a441}.rchart .bar.part{opacity:.45}.rchart .refl{stroke:var(--acc,#c8962e);stroke-width:1.5;stroke-dasharray:5 4}.rchart .reft{fill:var(--acc,#c8962e);font-weight:700;font-size:10.5px}
@@ -161,7 +162,7 @@ body.demo #top:after{content:"DEMO";position:absolute;left:50%;top:6px;transform
   .modal{padding:0;align-items:flex-end}.modal-box{max-height:94vh;border-radius:18px 18px 0 0}
   .kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.kpi .v{font-size:18px}#map{height:62vh}
   .crumbs{display:none}
-  .flt{padding:6px}.flt select{flex:1 1 calc(50% - 8px);max-width:none;font-size:13px;padding-left:8px;padding-right:20px}.rchart{min-width:540px}.rchart-wrap{margin-left:-4px;margin-right:-4px}.flt-ico{display:none}.kpis-s .kpi .v{font-size:16px}
+  .flt{padding:6px}.flt select{flex:1 1 calc(50% - 8px);max-width:none;font-size:13px;padding-left:8px;padding-right:20px}.flt-sc .flt-ico{display:inline;flex-basis:100%;font-size:12px;opacity:.8}.rchart{min-width:540px}.rchart-wrap{margin-left:-4px;margin-right:-4px}.flt-ico{display:none}.kpis-s .kpi .v{font-size:16px}
   /* MENU BAWAH */
   #bnav{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:24;height:calc(62px + env(safe-area-inset-bottom));padding:0 4px env(safe-area-inset-bottom);background:var(--card);border-top:1px solid var(--line);box-shadow:0 -4px 16px rgba(0,0,0,.06)}
   .bn-i{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border:0;background:none;color:var(--muted);font:inherit;font-size:10.5px;font-weight:600;cursor:pointer;padding:6px 2px;-webkit-tap-highlight-color:transparent}
@@ -271,10 +272,10 @@ body.demo #top:after{content:"DEMO";position:absolute;left:50%;top:6px;transform
   <div id="printArea"></div>
 
   <!-- Penjaga pemuatan: tampilkan sebab bila aplikasi gagal start, tidak pernah loading tanpa kejelasan -->
-  <script src="config.js?v=1.4.0-5-1"></script>
-  <script src="supabase.js?v=1.4.0-5-1"></script>
-  <script src="supa-api.js?v=1.4.0-5-1"></script>
-  <script>(function(){try{var B="5-1";if(window.PalmSupa&&PalmSupa.build===B)return;if(sessionStorage.getItem("palmos-rl")===B)return;sessionStorage.setItem("palmos-rl",B);var go=function(){location.reload();};if(window.caches)caches.keys().then(function(k){return Promise.all(k.filter(function(n){return /^palmos-/.test(n)&&n!=="palmos-lib";}).map(function(n){return caches.delete(n);}));}).then(go,go);else go();}catch(e){}})();</script>
+  <script src="config.js?v=1.4.1-5-2"></script>
+  <script src="supabase.js?v=1.4.1-5-2"></script>
+  <script src="supa-api.js?v=1.4.1-5-2"></script>
+  <script>(function(){try{var B="5-2";if(window.PalmSupa&&PalmSupa.build===B)return;if(sessionStorage.getItem("palmos-rl")===B)return;sessionStorage.setItem("palmos-rl",B);var go=function(){location.reload();};if(window.caches)caches.keys().then(function(k){return Promise.all(k.filter(function(n){return /^palmos-/.test(n)&&n!=="palmos-lib";}).map(function(n){return caches.delete(n);}));}).then(go,go);else go();}catch(e){}})();</script>
     <script>
   (function () {
     var errs = [], shown = false;
@@ -607,12 +608,28 @@ async function logout() {
 const ICO = { wfx: '\u{1F4DD}', dash: '\u{1F4CA}', org: '\u{1F3E2}', plant: '\u{1F334}', gis: '\u{1F5FA}\uFE0F', agro: '\u{1F9EA}', harv: '\u{1F9FA}', logi: '\u{1F69A}', mill: '\u{1F3ED}', hr: '\u{1F465}', inv: '\u{1F4E6}', proc: '\u{1F6D2}', fin: '\u{1F4B0}', asset: '\u{1F6E0}\uFE0F', comp: '\u{1F6E1}\uFE0F', docs: '\u{1F4C1}', comm: '\u{1F91D}', rpt: '\u{1F4D1}', ai: '\u2728', appr: '\u2705', sys: '\u2699\uFE0F' };
 const SPECIAL = { agro: [['rain', 'Curah Hujan & Iklim']], wfx: [['wfx', 'Beranda Workflow'], ['wfxTodo', 'Perlu Persetujuan Saya'], ['wfxMine', 'Pengajuan Saya'], ['wfxCal', 'Kalender Cuti & Libur']], dash: [['dashboard', 'Ringkasan Eksekutif']], gis: [['map', 'Peta Kebun & Cetak']], rpt: [['reports', 'Pusat Laporan']], ai: [['ai', 'Asisten & Forecast']], appr: [['approvals', 'Menunggu Persetujuan'], ['queue', 'Antrean Offline']], sys: [['settings', 'Pengaturan & Tema'], ['users', 'Pengguna & Role'], ['storage', 'Penyimpanan & Arsip'], ['audit', 'Audit Trail'], ['about', 'Tentang, S&K, Privasi']] };
 if (SUPA) SPECIAL.sys = SPECIAL.sys.map(x => x[0] === 'storage' ? ['storage', 'Kapasitas Database'] : x);
+/* Master di atas lingkup akses disembunyikan agar menu fokus (mis. Asisten Afdeling tidak melihat menu Perusahaan/Region/Estate). */
+function scopeHides(key) {
+  if (typeof scoped !== 'function' || !scoped()) return false;
+  const lv = { COMPANY: 1, REGION: 2, ESTATE: 3, DIVISION: 4 }[S.boot.user.scope_type] || 0, need = { companies: 2, regions: 3, estates: 4 }[key];
+  if (!!need && lv >= need) return true;
+  const m = S.schema[key]; return !!m && !focusGroup(m.g);
+}
+/* Pengguna lapangan (lingkup Afdeling/Divisi) hanya melihat kelompok menu yang memang menjadi tugas role-nya
+   + menu yang dipakai semua pengguna (Dashboard, Workflow, QR, Persetujuan, Laporan, Peta, Organisasi). */
+const FOCUS_BASE = ['dash', 'wfx', 'qr', 'appr', 'rpt', 'gis', 'org', 'sys'];
+function focusGroup(g) {
+  if (typeof scoped !== 'function' || !scoped() || S.boot.user.scope_type !== 'DIVISION') return true;
+  const R = (S.boot.roles || []).find(r => r.k === S.boot.user.role); if (!R || !R.g) return true;
+  return FOCUS_BASE.indexOf(g) > -1 || R.g.indexOf(g) > -1;
+}
 function buildNav() {
   const open = ls.get('navOpen', { dash: 1 }), html = [];
   S.boot.groups.forEach(([g, t]) => {
     if (!S.perms[g] || S.perms[g].indexOf('V') < 0) { if (g !== 'appr') return; }
+    if (!focusGroup(g)) return;
     let items = (SPECIAL[g] || []).map(([v, l]) => `<a href="#" class="nav-i" data-act="go" data-v="${v}">${esc(l)}</a>`);
-    Object.values(S.schema).filter(m => m.g === g).forEach(m => items.push(`<a href="#" class="nav-i" data-act="go" data-v="mod" data-m="${m.key}">${esc(m.t)}</a>`));
+    Object.values(S.schema).filter(m => m.g === g && !scopeHides(m.key)).forEach(m => items.push(`<a href="#" class="nav-i" data-act="go" data-v="mod" data-m="${m.key}">${esc(m.t)}</a>`));
     if (!items.length) return;
     html.push(`<div class="nav-g ${open[g] ? 'open' : ''}" data-g="${g}"><div class="nav-gh" data-act="navg"><span class="ico">${ICO[g] || '\u2022'}</span>${esc(t)}<span class="car">\u203A</span></div><div class="nav-items">${items.join('')}</div></div>`);
   });
@@ -676,7 +693,7 @@ document.addEventListener('keydown', e => {
 $('#gSearch').addEventListener('input', debounce(() => {
   const q = $('#gSearch').value.trim().toLowerCase(), box = $('#gResults'); if (!q) return box.classList.add('hidden');
   const hits = [];
-  Object.values(S.schema).forEach(m => { if (S.perms[m.g] && S.perms[m.g].includes('V') && (m.t.toLowerCase().includes(q) || m.key.includes(q))) hits.push(`<a href="#" data-act="go" data-v="mod" data-m="${m.key}">\u{1F4C4} ${esc(m.t)}</a>`); });
+  Object.values(S.schema).forEach(m => { if (S.perms[m.g] && S.perms[m.g].includes('V') && !scopeHides(m.key) && (m.t.toLowerCase().includes(q) || m.key.includes(q))) hits.push(`<a href="#" data-act="go" data-v="mod" data-m="${m.key}">\u{1F4C4} ${esc(m.t)}</a>`); });
   Object.values(SPECIAL).flat().forEach(([v, l]) => { if (l.toLowerCase().includes(q)) hits.push(`<a href="#" data-act="go" data-v="${v}">\u279C ${esc(l)}</a>`); });
   box.innerHTML = (hits.join('') || '<div class="muted small" style="padding:8px">Tidak ada modul. Tekan Enter untuk mencari data di modul aktif.</div>'); box.classList.remove('hidden');
 }, 120));
@@ -734,10 +751,10 @@ VIEWS.dashboard = async (v) => {
       ${K('Produktivitas', fmt(k.ton_ha_year, 2) + ' t/ha/th', 'Periode: ' + fmt(k.ton_ha, 3) + ' t/ha TM', 'acc')}
       ${K('Luas Tanam', fmt(k.area_ha, 1) + ' ha', 'TM ' + fmt(k.tm_ha, 1) + ' \u00B7 TBM ' + fmt(k.tbm_ha, 1) + ' \u00B7 ' + fmt(k.blocks) + ' blok', 'info')}
       ${K('Jumlah Pokok', fmt(k.palms), 'Seluruh blok dalam scope')}
-      ${K('Netto Diterima PKS', fmt(k.netto_ton, 2) + ' t', k.spb + ' SPB \u00B7 selisih ' + fmt(k.recon_diff_pct, 2) + '%', Math.abs(k.recon_diff_pct) > 5 ? 'warn' : '')}
-      ${K('OER / KER', fmt(k.oer, 2) + '% / ' + fmt(k.ker, 2) + '%', 'TBS olah ' + fmt(k.ffb_ton, 2) + ' t', 'acc')}
+      ${focusGroup('logi') ? K('Netto Diterima PKS', fmt(k.netto_ton, 2) + ' t', k.spb + ' SPB \u00B7 selisih ' + fmt(k.recon_diff_pct, 2) + '%', Math.abs(k.recon_diff_pct) > 5 ? 'warn' : '') : ''}
+      ${focusGroup('mill') ? K('OER / KER', fmt(k.oer, 2) + '% / ' + fmt(k.ker, 2) + '%', 'TBS olah ' + fmt(k.ffb_ton, 2) + ' t', 'acc') : ''}
       ${K('Restan & Mutu', fmt(k.restan_jjg) + ' jjg', 'Mentah ' + fmt(k.mentah_pct, 2) + '% \u00B7 brondolan ' + fmt(k.brondolan_kg) + ' kg', k.restan_jjg ? 'warn' : '')}
-      ${K('Biaya per Ton', 'Rp ' + fmt(k.cost_per_ton), 'Total Rp ' + fmt(k.cost_rp) + ' \u00B7 Rp ' + fmt(k.cost_per_ha) + '/ha', 'info')}
+      ${focusGroup('fin') ? K('Biaya per Ton', 'Rp ' + fmt(k.cost_per_ton), 'Total Rp ' + fmt(k.cost_rp) + ' \u00B7 Rp ' + fmt(k.cost_per_ha) + '/ha', 'info') : ''}
       ${K('Menunggu Persetujuan', fmt(k.pending), '<a href="#" data-act="go" data-v="approvals">Buka pusat persetujuan \u2192</a>', k.pending ? 'warn' : '')}
       ${K('Pemanen Aktif', fmt(k.harvesters), 'Tercatat panen pada periode')}
     </div>
@@ -752,18 +769,31 @@ function estateSelect(id, val) { const est = (S.refs.estates || []); return `<se
 
 /* ---------- FILTER GLOBAL: Perusahaan / Region / Estate / Afdeling-Divisi (dipakai Dashboard, Peta, Laporan, Curah Hujan, daftar modul) ---------- */
 const FLT0 = { company: '', region: '', estate: '', division: '' };
-function fltGet() { return Object.assign({}, FLT0, ls.get('flt', {})); }
+const SCOPE_T = [['ALL', 'Semua data'], ['COMPANY', 'Perusahaan'], ['REGION', 'Region'], ['ESTATE', 'Estate'], ['DIVISION', 'Afdeling/Divisi']];
+/** true bila pengguna dibatasi lingkup akses (bukan Semua / Super Admin / Direktur). */
+function scoped() { const u = (S.boot || {}).user || {}; return !!u.scope_type && u.scope_type !== 'ALL' && ['SUPER_ADMIN', 'DIRECTOR'].indexOf(u.role) < 0; }
+function scopeText() {
+  const u = (S.boot || {}).user || {}; if (!scoped()) return 'Semua data';
+  const src = { COMPANY: 'companies', REGION: 'regions', ESTATE: 'estates', DIVISION: 'divisions' }[u.scope_type], lab = (SCOPE_T.find(x => x[0] === u.scope_type) || [0, u.scope_type])[1];
+  const names = String(u.scope_codes || '').split(',').map(x => x.trim()).filter(Boolean).map(c => { const o = ((S.refs || {})[src] || []).find(x => x.v === c); return o ? o.l : c; });
+  return lab + ' ' + names.join(', ');
+}
+function fltGet() {
+  const f = Object.assign({}, FLT0, ls.get('flt', {})), R = S.refs || {}, ok = (k, list) => { if (f[k] && list && list.length && !list.some(x => x.v === f[k])) f[k] = ''; };
+  ok('company', R.companies); ok('region', R.regions); ok('estate', R.estates); ok('division', R.divisions); return f;
+}
 function fltActive(f) { f = f || fltGet(); return !!(f.company || f.region || f.estate || f.division); }
 async function fltRefs() {
   await loadRefs(['companies', 'regions', 'estates', 'divisions']);
   const R = S.refs, old = (R.estates || []).length && !R.estates.some(x => 'r' in x) || (R.regions || []).length && !R.regions.some(x => 'c' in x);
   if (old) { try { const r = await rpc('refs', { mods: ['regions', 'estates'] }); Object.assign(S.refs, r); } catch (e) { } }
 }
+const uniqV = list => { const seen = {}; return (list || []).filter(x => !seen[x.v] && (seen[x.v] = 1)); };
 function fltOpts(f) {
-  const R = S.refs, co = R.companies || [], rgAll = R.regions || [];
+  const R = S.refs, co = uniqV(R.companies), rgAll = uniqV(R.regions);
   const rg = rgAll.filter(r => !f.company || !('c' in r) || r.c === f.company), rgSet = new Set(rg.map(r => r.v));
-  const es = (R.estates || []).filter(e => f.region ? e.r === f.region : f.company ? (!('r' in e) || rgSet.has(e.r)) : true), esSet = new Set(es.map(e => e.v));
-  const dv = (R.divisions || []).filter(d => f.estate ? d.e === f.estate : (f.region || f.company) ? esSet.has(d.e) : true);
+  const es = uniqV(R.estates).filter(e => f.region ? e.r === f.region : f.company ? (!('r' in e) || rgSet.has(e.r)) : true), esSet = new Set(es.map(e => e.v));
+  const dv = uniqV(R.divisions).filter(d => f.estate ? d.e === f.estate : (f.region || f.company) ? esSet.has(d.e) : true);
   return { co, rg, es, dv };
 }
 function fltText(f) {
@@ -775,8 +805,10 @@ function fltText(f) {
   return 'Seluruh Estate';
 }
 function fltBar(id) {
-  const f = fltGet(), o = fltOpts(f), sel = (k, list, ph) => `<select data-fk="${k}" title="${esc(ph)}"><option value="">${esc(ph)}</option>${list.map(x => `<option value="${esc(x.v)}" ${x.v === f[k] ? 'selected' : ''}>${esc(x.l)}</option>`).join('')}</select>`;
-  return `<div class="flt" id="${id}"><span class="flt-ico" title="Filter lokasi">\u{1F50E}</span>${sel('company', o.co, 'Semua Perusahaan')}${sel('region', o.rg, 'Semua Region')}${sel('estate', o.es, 'Semua Estate')}${sel('division', o.dv, 'Semua Afdeling/Divisi')}${fltActive(f) ? '<button type="button" class="btn sm flt-x" title="Hapus filter">\u2715</button>' : ''}</div>`;
+  const f = fltGet(), o = fltOpts(f), sc = scoped(), sel = (k, list, ph) => (sc && list.length === 1) ?
+    `<select data-fk="${k}" disabled class="flt-lock" title="Dikunci sesuai hak akses Anda"><option>${esc(list[0].l)}</option></select>` :
+    `<select data-fk="${k}" title="${esc(ph)}"><option value="">${esc(sc ? ph + ' (hak akses saya)' : ph)}</option>${list.map(x => `<option value="${esc(x.v)}" ${x.v === f[k] ? 'selected' : ''}>${esc(x.l)}</option>`).join('')}</select>`;
+  return `<div class="flt${sc ? ' flt-sc' : ''}" id="${id}"><span class="flt-ico" title="${sc ? 'Lingkup akses: ' + esc(scopeText()) : 'Filter lokasi'}">${sc ? '\u{1F512} <span class="small">Lingkup akses: ' + esc(scopeText()) + '</span>' : '\u{1F50E}'}</span>${sel('company', o.co, 'Semua Perusahaan')}${sel('region', o.rg, 'Semua Region')}${sel('estate', o.es, 'Semua Estate')}${sel('division', o.dv, 'Semua Afdeling/Divisi')}${fltActive(f) ? '<button type="button" class="btn sm flt-x" title="Hapus filter">\u2715</button>' : ''}</div>`;
 }
 function fltBind(id, onChange) {
   const el = $('#' + id); if (!el) return;
@@ -835,7 +867,7 @@ VIEWS.mod = async (v, p) => {
   const drawTable = d => {
     if (!d.rows.length) return $('#mTbl').innerHTML = emptyBox(st.q || Object.values(st.filters).some(Boolean) ? 'Tidak ada data yang cocok dengan filter' : 'Belum ada data. Klik "\uFF0B Baru" untuk menambah.');
     const th = cols.map(c => `<th data-k="${c.key}" class="${c.type === 'number' ? 'num' : ''}">${esc(c.label)}${st.sort === c.key ? (st.dir === 'asc' ? ' \u25B2' : ' \u25BC') : ''}</th>`).join('') + '<th>Status</th>';
-    const tb = d.rows.map(r => `<tr data-id="${esc(r.id)}">${cols.map(c => `<td class="${c.type === 'number' ? 'num' : ''}">${c.type === 'number' ? fmtAuto(r[c.key]) : esc(r[c.key])}</td>`).join('')}<td>${stBadge(r.status)}</td></tr>`).join('');
+    const tb = d.rows.map(r => `<tr data-id="${esc(r.id)}">${cols.map(c => `<td class="${c.type === 'number' ? 'num' : ''}">${c.key === 'planting_year' ? (Number(r[c.key]) > 0 ? esc(r[c.key]) : '<span class="muted small">Belum ada data</span>') : c.type === 'number' ? fmtAuto(r[c.key]) : esc(r[c.key])}</td>`).join('')}<td>${stBadge(r.status)}</td></tr>`).join('');
     const pages = Math.ceil(d.total / d.size);
     $('#mTbl').innerHTML = `<div class="tbl-wrap"><table><thead><tr>${th}</tr></thead><tbody>${tb}</tbody></table></div>
       <div class="pager"><span>${fmt(d.total)} data \u00B7 halaman ${d.page}/${pages}</span><span><button class="btn sm" id="pPrev" ${d.page <= 1 ? 'disabled' : ''}>\u2039 Sebelumnya</button> <button class="btn sm" id="pNext" ${d.page >= pages ? 'disabled' : ''}>Berikutnya \u203A</button></span></div>`;
@@ -1095,8 +1127,8 @@ VIEWS.settings = async (v) => {
 /* ---------- PENGGUNA ---------- */
 VIEWS.users = async (v) => {
   crumbs('Pengguna & Role'); if (!can('sys', 'V')) return v.innerHTML = '<div class="errbox">Khusus administrator</div>';
-  await loadRefs(['estates', 'regions', 'divisions']);
-  v.innerHTML = `<div class="page-h"><div><h2>Pengguna & Role</h2><p>RBAC 19 role + scope data (Semua/Region/Estate/Afdeling/Divisi)</p></div>${can('sys', 'A') ? '<button class="btn primary" id="uNew">\uFF0B Pengguna</button>' : ''}</div><div id="uBody">${skeleton()}</div>`;
+  await fltRefs();
+  v.innerHTML = `<div class="page-h"><div><h2>Pengguna & Role</h2><p>Role menentukan menu & aksi; lingkup akses (Semua/Perusahaan/Region/Estate/Afdeling-Divisi) menentukan data, peta & filter yang tampil</p></div>${can('sys', 'A') ? '<button class="btn primary" id="uNew">\uFF0B Pengguna</button>' : ''}</div><div id="uBody">${skeleton()}</div>`;
   const load = async () => { const us = await rpc('users'); $('#uBody').innerHTML = `<div class="tbl-wrap"><table><thead><tr><th>Username</th><th>Nama</th><th>Role</th><th>Scope</th><th>MFA</th><th>Login terakhir</th><th>Status</th></tr></thead><tbody>${us.map(u => `<tr data-u='${esc(JSON.stringify(u))}'><td>${esc(u.username)}</td><td>${esc(u.name)}</td><td>${esc(u.roleTitle)}</td><td>${esc(u.scope_type)} ${esc(u.scope_codes)}</td><td>${u.mfa_on ? '\u2714' : '-'}</td><td>${esc(String(u.last_login || '').slice(0, 16).replace('T', ' '))}</td><td>${u.active ? stBadge('ACTIVE') : '<span class="badge st-CANCELLED">Nonaktif</span>'}</td></tr>`).join('')}</tbody></table></div>`;
     $$('#uBody tr[data-u]').forEach(tr => tr.onclick = () => userForm(JSON.parse(tr.dataset.u))); };
   const userForm = (u) => {
@@ -1104,10 +1136,23 @@ VIEWS.users = async (v) => {
     const f = document.createElement('form'); f.className = 'form-grid';
     f.innerHTML = `<div><label class="req">Username</label><input name="username" value="${esc(u.username || '')}"></div><div><label class="req">Nama</label><input name="name" value="${esc(u.name || '')}"></div>
      <div><label>Email</label><input name="email" type="email" value="${esc(u.email || '')}"></div><div><label class="req">Role</label><select name="role">${S.boot.roles.map(r => `<option value="${r.k}" ${u.role === r.k ? 'selected' : ''}>${esc(r.t)}</option>`).join('')}</select></div>
-     <div><label>Scope data</label><select name="scope_type">${['ALL', 'REGION', 'ESTATE', 'DIVISION'].map(s => `<option ${u.scope_type === s ? 'selected' : ''}>${s}</option>`).join('')}</select></div><div><label>Kode scope (pisah koma)</label><input name="scope_codes" value="${esc(u.scope_codes || '')}" list="scList"><datalist id="scList">${[].concat(S.refs.regions || [], S.refs.estates || [], S.refs.divisions || []).map(o => `<option value="${esc(o.v)}">${esc(o.l)}</option>`).join('')}</datalist></div>
+     <div><label>Lingkup akses data</label><select name="scope_type">${SCOPE_T.map(([s, l]) => `<option value="${s}" ${(u.scope_type || 'ALL') === s ? 'selected' : ''}>${l}</option>`).join('')}</select></div><div><label>Kode terpilih</label><input name="scope_codes" value="${esc(u.scope_codes || '')}" readonly placeholder="pilih di daftar bawah"></div>
+     <div class="full" id="scPick"></div>
      <div><label class="${u.id ? '' : 'req'}">${u.id ? 'Reset password (kosongkan bila tetap)' : 'Password awal'}</label><input name="password" type="password" autocomplete="new-password"></div><div><label>&nbsp;</label><label class="chk"><input type="checkbox" name="active" ${u.active !== false ? 'checked' : ''}> Aktif</label>${u.id ? '<label class="chk"><input type="checkbox" name="reset_mfa"> Reset MFA</label>' : ''}</div>`;
     const ft = document.createElement('div'); ft.innerHTML = '<button class="btn primary">Simpan</button>';
     openModal(u.id ? 'Ubah Pengguna' : 'Pengguna Baru', f, ft);
+    const stS = $('[name=scope_type]', f), scI = $('[name=scope_codes]', f), pick = () => {
+      const t = stS.value, src = { COMPANY: 'companies', REGION: 'regions', ESTATE: 'estates', DIVISION: 'divisions' }[t], cur = scI.value.split(',').map(x => x.trim()).filter(Boolean);
+      if (!src) { scI.value = ''; $('#scPick', f).innerHTML = '<p class="muted small">Melihat seluruh data organisasi.</p>'; return; }
+      const list = S.refs[src] || [], grp = t === 'DIVISION' ? [...new Set(list.map(o => o.e || ''))] : [''];
+      $('#scPick', f).innerHTML = `<p class="muted small" style="margin:0 0 6px">Centang ${esc(SCOPE_T.find(x => x[0] === t)[1].toLowerCase())} yang boleh diakses. Menu, peta, filter & data pengguna ini otomatis terbatas pada pilihan ini.</p><div class="sc-pick">` +
+        grp.map(gk => (gk ? `<div class="sc-g">${esc(((S.refs.estates || []).find(e => e.v === gk) || { l: gk }).l)}</div>` : '') + list.filter(o => !gk || o.e === gk).map(o => `<label class="chk"><input type="checkbox" data-sc="${esc(o.v)}" ${cur.indexOf(o.v) > -1 ? 'checked' : ''}> ${esc(o.l)}</label>`).join('')).join('') + '</div>';
+      $$('[data-sc]', f).forEach(c => c.onchange = () => { scI.value = $$('[data-sc]', f).filter(x => x.checked).map(x => x.dataset.sc).join(','); });
+    };
+    const FIELD = { ASST_AFD: 'DIVISION', MANDOR: 'DIVISION', KRANI: 'DIVISION', ESTATE_MANAGER: 'ESTATE', ASST_MANAGER: 'ESTATE', KTU: 'ESTATE', REG_MANAGER: 'REGION', REG_CONTROLLER: 'REGION' };
+    const hint = () => { const rS = $('[name=role]', f), want = FIELD[rS.value], h = $('#scHint', f) || (() => { const d = document.createElement('p'); d.id = 'scHint'; d.className = 'small full'; d.style.cssText = 'margin:0;color:var(--warn)'; $('#scPick', f).after(d); return d; })();
+      h.textContent = want && stS.value === 'ALL' ? 'Saran: role ' + rS.options[rS.selectedIndex].text + ' biasanya dibatasi ke ' + SCOPE_T.find(x => x[0] === want)[1] + ' agar menu, peta & data lebih fokus.' : ''; };
+    stS.onchange = () => { scI.value = ''; pick(); hint(); }; $('[name=role]', f).addEventListener('change', hint); pick(); hint();
     ft.onclick = async () => { const d = { id: u.id }; $$('[name]', f).forEach(i => d[i.name] = i.type === 'checkbox' ? i.checked : i.value); try { await rpc('userSave', d); toast('Pengguna disimpan'); closeModal(); load(); } catch (e) { toast(e.message, 'err'); } };
   };
   if ($('#uNew')) $('#uNew').onclick = () => userForm(null);
@@ -1148,7 +1193,7 @@ VIEWS.audit = async (v) => {
 /* ---------- PROFIL ---------- */
 VIEWS.profile = async (v) => {
   crumbs('Profil & Keamanan'); const u = S.boot.user;
-  v.innerHTML = `<div class="page-h"><div><h2>Profil & Keamanan</h2><p>${esc(u.roleTitle)} \u00B7 scope ${esc(u.scope_type)} ${esc(u.scope_codes || '')}</p></div></div>
+  v.innerHTML = `<div class="page-h"><div><h2>Profil & Keamanan</h2><p>${esc(u.roleTitle)} \u00B7 lingkup akses: ${esc(scopeText())}</p></div></div>
   <div class="grid g2"><div class="card"><div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap"><img id="pPh" class="zoomable" src="${esc(u.photo || DEF_AVA)}" style="width:110px;height:110px;border-radius:50%;object-fit:cover;border:3px solid var(--line)" alt="Foto profil">
    <div><button class="btn" id="pUp">\u{1F4F7} Ganti Foto</button> <button class="btn danger" id="pRm">Hapus</button><p class="muted small">Klik foto untuk memperbesar (zoom, cubit, geser).</p></div></div>
    <label>Nama<input id="pN" value="${esc(u.name)}"></label><label>Email<input id="pE" type="email" value="${esc(u.email || '')}"></label><button class="btn primary" id="pSave" style="margin-top:10px">Simpan Profil</button></div>
@@ -1228,18 +1273,18 @@ function loadScript(src) { return new Promise((res, rej) => { if ($(`script[src=
 /* ---------- Gaya tematik + legenda ---------- */
 function classify(p) {
   if (G.theme === 'status') return p.status || 'Non-Produktif';
-  if (G.theme === 'year') { const y = Number(p.year) || 0; return y < 2000 ? '< 2000' : y < 2006 ? '2000\u20132005' : y < 2011 ? '2006\u20132010' : y < 2016 ? '2011\u20132015' : y < 2021 ? '2016\u20132020' : '\u2265 2021'; }
+  if (G.theme === 'year') { const y = Number(p.year) || 0; return y <= 0 ? 'Belum ada data' : y < 2000 ? '< 2000' : y < 2006 ? '2000\u20132005' : y < 2011 ? '2006\u20132010' : y < 2016 ? '2011\u20132015' : y < 2021 ? '2016\u20132020' : '\u2265 2021'; }
   if (G.theme === 'prod') { const t = Number(p.ton_ha) || 0; return t === 0 ? 'Tidak ada panen' : t < .5 ? '< 0,5 t/ha' : t < 1 ? '0,5\u20131 t/ha' : t < 1.5 ? '1\u20131,5 t/ha' : '\u2265 1,5 t/ha'; }
   if (G.theme === 'lsu') return !p.lsu ? 'Belum LSU' : /Defisien/.test(p.lsu) ? 'Ada defisiensi hara' : 'Optimum/Tinggi';
   return 'Blok';
 }
 function defaultLegend() {
-  const cats = { status: Object.entries(PAL.status), year: ['< 2000', '2000\u20132005', '2006\u20132010', '2011\u20132015', '2016\u20132020', '\u2265 2021'].map((k, i) => [k, PAL.year[i]]), prod: ['Tidak ada panen', '< 0,5 t/ha', '0,5\u20131 t/ha', '1\u20131,5 t/ha', '\u2265 1,5 t/ha'].map((k, i) => [k, i ? PAL.prod[i] : '#bdbdbd']), lsu: [['Belum LSU', '#bdbdbd'], ['Ada defisiensi hara', '#e53935'], ['Optimum/Tinggi', '#43a047']] }[G.theme] || [['Blok', '#1b7f4c']];
+  const cats = { status: Object.entries(PAL.status), year: ['< 2000', '2000\u20132005', '2006\u20132010', '2011\u20132015', '2016\u20132020', '\u2265 2021'].map((k, i) => [k, PAL.year[i]]).concat([['Belum ada data', '#bdbdbd']]), prod: ['Tidak ada panen', '< 0,5 t/ha', '0,5\u20131 t/ha', '1\u20131,5 t/ha', '\u2265 1,5 t/ha'].map((k, i) => [k, i ? PAL.prod[i] : '#bdbdbd']), lsu: [['Belum LSU', '#bdbdbd'], ['Ada defisiensi hara', '#e53935'], ['Optimum/Tinggi', '#43a047']] }[G.theme] || [['Blok', '#1b7f4c']];
   return cats.map(([k, c]) => ({ key: k, label: k, color: c, on: true }));
 }
 function legend() { if (!G.legend) G.legend = ls.get('legend:' + G.theme) || defaultLegend(); return G.legend; }
 function styleFor(f) { const c = classify(f.properties), it = legend().find(l => l.key === c) || { color: '#607d8b' }; return { color: '#1b1b1b', weight: 1, fillColor: it.color, fillOpacity: .62 }; }
-function popupHTML(p) { return `<b>Blok ${esc(p.code)}</b><br>Estate ${esc(p.estate)} \u00B7 Afdeling/Divisi ${esc(p.division)}<br>Status ${esc(p.status)} \u00B7 TT ${esc(p.year)} \u00B7 ${esc(p.variety || '')}<br>Luas ${fmt(p.ha, 2)} ha \u00B7 ${fmt(p.palms)} pokok \u00B7 SPH ${esc(p.sph)}<br>Produksi periode: <b>${fmt(p.ton, 2)} t</b> (${fmt(p.ton_ha, 3)} t/ha)${p.lsu ? '<br>LSU: ' + esc(p.lsu) : ''}`; }
+function popupHTML(p) { return `<b>Blok ${esc(p.code)}</b><br>Estate ${esc(p.estate)} \u00B7 Afdeling/Divisi ${esc(p.division)}<br>Status ${esc(p.status)} \u00B7 TT ${Number(p.year) > 0 ? esc(p.year) : 'belum ada data'} \u00B7 ${esc(p.variety || '')}<br>Luas ${fmt(p.ha, 2)} ha \u00B7 ${fmt(p.palms)} pokok \u00B7 SPH ${esc(p.sph)}<br>Produksi periode: <b>${fmt(p.ton, 2)} t</b> (${fmt(p.ton_ha, 3)} t/ha)${p.lsu ? '<br>LSU: ' + esc(p.lsu) : ''}`; }
 
 function drawBlocks(target, data, withLabels) {
   const lyr = L.geoJSON(data.blocks, { style: f => styleFor(f), filter: f => (legend().find(l => l.key === classify(f.properties)) || { on: true }).on, onEachFeature: (f, l) => { l.bindPopup(popupHTML(f.properties)); if (withLabels) l.bindTooltip(f.properties.code, { permanent: true, direction: 'center', className: 'blk-lbl' }); } });
@@ -1851,7 +1896,7 @@ async function importBlocksGeo() {
   if (!polys.length) return toast('Tidak ada poligon di berkas ini', 'err');
   await loadRefs(['estates', 'divisions', 'blocks']);
   const keys = Object.keys(polys[0].properties || {}), sc = S.schema.blocks;
-  const T = [['code', 'Kode Blok *', 'attr'], ['estate_code', 'Estate *', 'ref:estates'], ['division_code', 'Afdeling/Divisi *', 'ref:divisions'], ['planted_ha', 'Luas Tanam (ha) *', 'geom'], ['legal_ha', 'Luas Legal (ha)', 'geom'], ['planting_year', 'Tahun Tanam *', 'num'], ['crop_status', 'Status Tanaman *', 'sel:TBM,TM,TT,Non-Produktif'], ['variety', 'Varietas', 'text'], ['palms', 'Jumlah Pokok', 'num']];
+  const T = [['code', 'Kode Blok *', 'attr'], ['estate_code', 'Estate *', 'ref:estates'], ['division_code', 'Afdeling/Divisi *', 'ref:divisions'], ['planted_ha', 'Luas Tanam (ha) *', 'geom'], ['legal_ha', 'Luas Legal (ha)', 'geom'], ['planting_year', 'Tahun Tanam (kosong/0 = belum ada data)', 'num'], ['crop_status', 'Status Tanaman *', 'sel:TBM,TM,TT,Non-Produktif'], ['variety', 'Varietas', 'text'], ['palms', 'Jumlah Pokok', 'num']];
   const guess = k => keys.find(x => GUESS[k] && GUESS[k].test(String(x).trim())) || '';
   const fixedInput = (k, ty) => ty.indexOf('ref:') === 0 ? `<select data-fix="${k}"><option value="">\u2014 nilai tetap \u2014</option>${(S.refs[ty.slice(4)] || []).map(o => `<option value="${esc(o.v)}">${esc(o.l)}</option>`).join('')}</select>` : ty.indexOf('sel:') === 0 ? `<select data-fix="${k}"><option value="">\u2014 nilai tetap \u2014</option>${ty.slice(4).split(',').map(o => `<option>${o}</option>`).join('')}</select>` : `<input data-fix="${k}" placeholder="nilai tetap">`;
   const b = document.createElement('div');
@@ -1891,10 +1936,10 @@ async function importBlocksGeo() {
       if (action !== 'LEWATI' && mode !== 'geom') {
         ['estate_code', 'division_code', 'planted_ha', 'legal_ha', 'planting_year', 'crop_status', 'variety', 'palms'].forEach(k => { const v = val(k); if (v !== '') rec[k] = v; });
         if (rec.crop_status) { const cs = String(rec.crop_status).toUpperCase().replace(/\s+/g, ''); rec.crop_status = cs === 'TM' ? 'TM' : cs === 'TBM' || /^TBM\d?$/.test(cs) ? 'TBM' : cs === 'TT' ? 'TT' : /NON|NP/.test(cs) ? 'Non-Produktif' : (err.push('status "' + rec.crop_status + '" tidak dikenal'), rec.crop_status); }
-        if (rec.planting_year) { const y = parseInt(rec.planting_year, 10); if (!(y > 1950 && y < 2100)) err.push('tahun tanam tidak wajar'); else rec.planting_year = y; }
+        if (rec.planting_year !== undefined && rec.planting_year !== '') { const y = parseInt(rec.planting_year, 10); if (y === 0 || isNaN(y)) rec.planting_year = 0; else if (!(y > 1900 && y < 2100)) err.push('tahun tanam tidak wajar (isi 0/kosong bila belum ada data)'); else rec.planting_year = y; }
         if (!rec.division_code && $('#biDiv').checked && ex) { rec.division_code = ex.division_code; rec.estate_code = rec.estate_code || ex.estate_code; }
         if (rec.division_code && !rec.estate_code && divEst[rec.division_code]) rec.estate_code = divEst[rec.division_code];
-        if (action === 'BARU') ['estate_code', 'division_code', 'planted_ha', 'planting_year', 'crop_status'].forEach(k => { if (rec[k] === undefined || rec[k] === '') err.push(k + ' kosong'); });
+        if (action === 'BARU') ['estate_code', 'division_code', 'planted_ha', 'crop_status'].forEach(k => { if (rec[k] === undefined || rec[k] === '') err.push(k + ' kosong'); });
       }
       rows.push({ code, action: err.length && action !== 'LEWATI' ? 'GALAT' : action, parts: fs.length, ha, err, rec, ex });
     });

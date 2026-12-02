@@ -1,4 +1,4 @@
-/* PALM OS 1.4.0 — kode server (.gs) dijalankan di browser. Dibangun otomatis; jangan diedit. */
+/* PALM OS 1.4.1 — kode server (.gs) dijalankan di browser. Dibangun otomatis; jangan diedit. */
 
 /* ===== Schema.gs ===== */
 /**
@@ -12,7 +12,7 @@ var APP = {
   NAME: 'PALM OS Enterprise',
   FULL: 'Integrated Oil Palm Plantation Management System',
   TAGLINE: 'One Company. One Data. One Integrated Plantation Ecosystem.',
-  VERSION: '1.4.0',
+  VERSION: '1.4.1',
   BUILD: '2026-12-02',
   TZ: 'Asia/Jakarta',
   CHUNK: 45000,            // batas aman < 50.000 karakter per sel
@@ -45,7 +45,7 @@ var MODULES = {
   mills: { g: 'org', t: 'PKS / Mill', f: ['code|text|Kode PKS|r,u', 'name|text|Nama PKS|r', 'company_code|ref:companies|Perusahaan', 'capacity_tph|number|Kapasitas (ton/jam)'] },
 
   // PLANTATION
-  blocks: { g: 'plant', t: 'Master Blok', f: ['code|text|Kode Blok|r,u', 'estate_code|ref:estates|Estate|r', 'division_code|ref:divisions|Afdeling/Divisi|r', 'legal_ha|number|Luas Legal (ha)', 'planted_ha|number|Luas Tanam (ha)|r', 'planting_year|number|Tahun Tanam|r', 'variety|text|Varietas', 'palms|number|Jumlah Pokok', 'sph|number|SPH|ro', 'crop_status|sel:TBM,TM,TT,Non-Produktif|Status Tanaman|r', 'soil|text|Jenis Tanah|h', 'topography|sel:Datar,Bergelombang,Berbukit,Rendahan|Topografi|h', 'geom|geo|Geometri Blok (GeoJSON)|h'] },
+  blocks: { g: 'plant', t: 'Master Blok', f: ['code|text|Kode Blok|r,u', 'estate_code|ref:estates|Estate|r', 'division_code|ref:divisions|Afdeling/Divisi|r', 'legal_ha|number|Luas Legal (ha)', 'planted_ha|number|Luas Tanam (ha)|r', 'planting_year|number|Tahun Tanam (kosong/0 = belum ada data)', 'variety|text|Varietas', 'palms|number|Jumlah Pokok', 'sph|number|SPH|ro', 'crop_status|sel:TBM,TM,TT,Non-Produktif|Status Tanaman|r', 'soil|text|Jenis Tanah|h', 'topography|sel:Datar,Bergelombang,Berbukit,Rendahan|Topografi|h', 'geom|geo|Geometri Blok (GeoJSON)|h'] },
   census: { g: 'plant', t: 'Sensus Pokok', wf: 1, f: ['census_date|date|Tanggal|r', 'estate_code|ref:estates|Estate|r', 'block_code|ref:blocks|Blok|r', 'productive|number|Pokok Produktif|r', 'unproductive|number|Pokok Non-Produktif', 'dead|number|Pokok Mati', 'supply|number|Sisipan', 'surveyor|text|Petugas', 'notes|textarea|Catatan|h'] },
   replanting: { g: 'plant', t: 'Rencana Replanting', wf: 1, amt: 'est_cost', f: ['block_code|ref:blocks|Blok|r', 'estate_code|ref:estates|Estate|r', 'target_year|number|Tahun Target|r', 'area_ha|number|Luas (ha)|r', 'est_cost|number|Estimasi Biaya (Rp)', 'reason|textarea|Alasan / Kajian|h'] },
 
@@ -420,7 +420,11 @@ function num_(v) { if (v === '' || v === null || v === undefined) return ''; var
 
 /** Apakah baris berada dalam scope organisasi user. */
 function inScope_(ctx, sc, r) {
-  if (!sc.scope || !ctx.estates) return true;
+  if (!ctx.estates) return true;
+  if (sc.key === 'regions') return !!scopeUp_(ctx).regions[String(r.code)];
+  if (sc.key === 'companies') return !!scopeUp_(ctx).companies[String(r.code)];
+  if (sc.key === 'divisions' && ctx.divisions && !ctx.divisions[String(r.code)]) return false;
+  if (!sc.scope) return true;
   var e = String(r[sc.scope] || '');
   if (!e) return true; // master non-estate (misal kendaraan pool HO)
   if (!ctx.estates[e]) return false;
@@ -842,14 +846,27 @@ function buildCtx_(u, device) {
   var codes = String(u.scope_codes || '').split(',').map(function (s) { return s.trim(); }).filter(String), st = u.scope_type || 'ALL';
   if (u.role === 'SUPER_ADMIN' || u.role === 'DIRECTOR' || st === 'ALL') return ctx;
   var est = {};
-  if (st === 'REGION') rowsOf_('estates').forEach(function (e) { if (codes.indexOf(String(e.region_code)) > -1) est[e.code] = 1; });
+  if (st === 'COMPANY') {
+    var rg = {}; rowsOf_('regions').forEach(function (r) { if (codes.indexOf(String(r.company_code)) > -1) rg[r.code] = 1; });
+    rowsOf_('estates').forEach(function (e) { if (rg[e.region_code]) est[e.code] = 1; });
+  }
+  else if (st === 'REGION') rowsOf_('estates').forEach(function (e) { if (codes.indexOf(String(e.region_code)) > -1) est[e.code] = 1; });
   else if (st === 'ESTATE') codes.forEach(function (c) { est[c] = 1; });
   else if (st === 'DIVISION') {
     ctx.divisions = {};
     rowsOf_('divisions').forEach(function (d) { if (codes.indexOf(String(d.code)) > -1) { est[d.estate_code] = 1; ctx.divisions[d.code] = 1; } });
   }
-  ctx.estates = est;
+  ctx.estates = est; ctx.scopeType = st; ctx.scopeCodes = codes;
   return ctx;
+}
+/** Region & perusahaan yang boleh dilihat user ber-scope (dihitung sekali per permintaan). */
+function scopeUp_(ctx) {
+  if (ctx._up) return ctx._up;
+  var rg = {}, co = {};
+  rowsOf_('estates').forEach(function (e) { if (ctx.estates[e.code] && e.region_code) rg[e.region_code] = 1; });
+  if (ctx.scopeType === 'COMPANY') { ctx.scopeCodes.forEach(function (c) { co[c] = 1; }); rowsOf_('regions').forEach(function (r) { if (co[r.company_code]) rg[r.code] = 1; }); }
+  rowsOf_('regions').forEach(function (r) { if (rg[r.code] && r.company_code) co[r.company_code] = 1; });
+  ctx._up = { regions: rg, companies: co }; return ctx._up;
 }
 
 /** Hak akses efektif: role × grup, dipotong oleh tier lisensi. */
@@ -882,7 +899,7 @@ function bootstrap_(ctx) {
   Object.keys(sch).forEach(function (k) { var s = sch[k]; slim[k] = { key: k, g: s.g, t: s.t, wf: s.wf, amt: s.amt, scope: s.scope, refKey: refKey_(k), fields: s.fields }; });
   return {
     app: APP, user: publicUser_(ctx.user), perms: perms, groups: GROUPS, schema: slim, settings: st,
-    roles: Object.keys(ROLES).map(function (k) { return { k: k, t: ROLES[k].t }; }), license: licenseInfo_(),
+    roles: Object.keys(ROLES).map(function (k) { return { k: k, t: ROLES[k].t, g: Object.keys(ROLES[k]).filter(function (x) { return x !== 't' && x !== 'all' && ROLES[k][x]; }) }; }), license: licenseInfo_(),
     scope: ctx.estates ? Object.keys(ctx.estates) : null, server_time: now_(), ssid: perm_(ctx, 'sys', 'A') ? ss_().getId() : null,
     refs: apiRefs(ctx, { mods: ['regions', 'estates', 'divisions', 'mills'] }), app_url: typeof wfxBaseUrl_ === 'function' ? wfxBaseUrl_() : ''
   };
@@ -947,7 +964,8 @@ function apiUserSave(ctx, p) {
   var u = p.id ? userBy_('id', p.id) : null, uname = String(p.username || '').trim().toLowerCase();
   if (!/^[a-z0-9._-]{3,40}$/.test(uname)) throw err_('Username 3-40 karakter: huruf kecil, angka, titik, minus, garis bawah', 'VALID');
   if (!ROLES[p.role]) throw err_('Role tidak valid', 'VALID');
-  if (['ALL', 'REGION', 'ESTATE', 'DIVISION'].indexOf(p.scope_type || 'ALL') < 0) throw err_('Scope tidak valid', 'VALID');
+  if (['ALL', 'COMPANY', 'REGION', 'ESTATE', 'DIVISION'].indexOf(p.scope_type || 'ALL') < 0) throw err_('Scope tidak valid', 'VALID');
+  if ((p.scope_type || 'ALL') !== 'ALL' && !String(p.scope_codes || '').trim()) throw err_('Pilih minimal satu kode untuk lingkup akses ' + p.scope_type, 'VALID');
   var other = userBy_('username', uname); if (other && (!u || other.id !== u.id)) throw err_('Username sudah dipakai', 'DUP');
   if (!u) {
     var lic = licenseInfo_(), active = users_().filter(function (x) { return truthy_(x.active); }).length;
@@ -1128,7 +1146,7 @@ var HOOKS = {
       var d = findBy_('divisions', 'code', r.division_code); if (d) sameEstate_(r, d.estate_code, 'Afdeling/Divisi ' + r.division_code);
       nonNeg_(r, ['legal_ha', 'planted_ha', 'palms']);
       r.sph = Number(r.planted_ha) > 0 && Number(r.palms) > 0 ? Math.round(Number(r.palms) / Number(r.planted_ha)) : '';
-      if (r.planting_year && (r.planting_year < 1900 || r.planting_year > 2100)) throw err_('Tahun tanam tidak wajar', 'VALID');
+      if (r.planting_year !== '' && r.planting_year != null && Number(r.planting_year) !== 0 && (r.planting_year < 1900 || r.planting_year > 2100)) throw err_('Tahun tanam tidak wajar (isi 0 atau kosongkan bila belum ada data)', 'VALID');
       if (r.geom) {
         var g; try { g = JSON.parse(r.geom); } catch (e) { throw err_('Geometri bukan GeoJSON valid', 'VALID'); }
         var gt = g.type === 'Feature' ? (g.geometry || {}).type : (g.type === 'FeatureCollection' ? 'FC' : g.type);
@@ -1529,7 +1547,7 @@ function apiForecast(ctx, p) {
   res.anomaly_method = 'Z-score kg/hari per pemanen 30 hari terakhir, ambang |z| > 2,5 (rata-rata ' + r2_(mu, 1) + ' kg, SD ' + r2_(sd, 1) + ')';
   // Kandidat replanting: TM > 25 tahun atau produktivitas rendah
   var yr = Number(today_().substr(0, 4));
-  res.replanting = tx_(ctx, 'blocks', { from: '0000', to: '9999', estate: p.estate || '' }).filter(function (b) { return b.planting_year && yr - b.planting_year >= 25; }).map(function (b) { return { block: b.code, estate: b.estate_code, age: yr - b.planting_year, ha: b.planted_ha }; });
+  res.replanting = tx_(ctx, 'blocks', { from: '0000', to: '9999', estate: p.estate || '' }).filter(function (b) { return Number(b.planting_year) > 0 && yr - b.planting_year >= 25; }).map(function (b) { return { block: b.code, estate: b.estate_code, age: yr - b.planting_year, ha: b.planted_ha }; });
   return res;
 }
 
@@ -1812,7 +1830,8 @@ function wfxUserCovers_(u, emp) {
   if (!truthy_(u.active)) return false;
   var st = u.scope_type || 'ALL'; if (u.role === 'SUPER_ADMIN' || u.role === 'DIRECTOR' || st === 'ALL') return true;
   var est = String(emp.estate_code || ''); if (!est) return false;
-  var ctx = buildCtx_(u, ''); return !!(ctx.estates && ctx.estates[est]);
+  var ctx = buildCtx_(u, ''); if (!(ctx.estates && ctx.estates[est])) return false;
+  return !ctx.divisions || !emp.division_code || !!ctx.divisions[String(emp.division_code)];
 }
 function wfxPool_(roles, emp, exclude) {
   return users_().filter(function (u) { return roles.indexOf(u.role) > -1 && wfxUserCovers_(u, emp) && exclude.indexOf(String(u.username).toLowerCase()) < 0; })
@@ -3055,7 +3074,7 @@ function seedDemo() {
     var au = put('audits', { audit_no: 'AUD-2026-001', audit_date: D0(-3), template_code: 'AUD-PANEN', estate_code: 'EST-001', division_code: 'AFD-01', block_code: 'BLK-A1', auditor: 'Tim Audit Internal (contoh)', auditee: 'Asisten Afdeling I', pic_user: isDemo_() ? 'demo' : 'admin', answers: JSON.stringify(ans), summary: 'Mutu ancak cukup baik; perbaiki pengutipan brondolan & pengangkutan restan.' }, 'SUBMITTED');
     OPS_HOOKS.transition.audits('submit', findBy_('audits', 'id', au.id), sys);
   } catch (e) { Logger.log('Seed operasi: ' + e.message); }
-  [['atasan', 'Rudi Hartono (contoh)', 'ESTATE_MANAGER', 'ESTATE', 'EST-001'], ['hrd', 'Sinta Maharani (contoh)', 'HR_OFFICER', 'ALL', '']].forEach(function (u) {
+  [['atasan', 'Rudi Hartono (contoh)', 'ESTATE_MANAGER', 'ESTATE', 'EST-001'], ['hrd', 'Sinta Maharani (contoh)', 'HR_OFFICER', 'ALL', ''], ['asisten2', 'Asisten Afdeling II (contoh)', 'ASST_AFD', 'DIVISION', 'AFD-02']].forEach(function (u) {
     if (userBy_('username', u[0])) return; var sl = randHex_(24);
     appendObj_(SYS.USERS, USER_COLS, { id: uid_(), username: u[0], name: u[1], email: '', role: u[2], scope_type: u[3], scope_codes: u[4], salt: sl, hash: hashPw_('Demo#2026', sl), active: true, photo: '', mfa_secret: '', mfa_on: false, must_change: !isDemo_(), last_login: '', created_at: now_(), updated_at: now_() });
   });
