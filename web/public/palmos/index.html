@@ -126,6 +126,13 @@ tfoot td{font-weight:700;background:var(--soft)}
 .sw{width:16px;height:12px;border:1px solid rgba(0,0,0,.35);display:inline-block;flex:none}
 .leaflet-container{font:inherit;background:var(--soft)}
 /* PRINT LAYOUT (gaya ArcGIS) */
+.flt{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 14px;padding:8px 10px;background:var(--card);border:1px solid var(--line);border-radius:12px}
+.flt select{flex:1 1 150px;min-width:0;max-width:260px}.flt-ico{font-size:14px;opacity:.65}.flt-x{flex:none}
+.seg{display:inline-flex;flex-wrap:wrap;gap:4px;padding:4px;background:var(--soft);border-radius:12px;margin:4px 0 6px}.seg button{border:0;background:none;padding:7px 14px;border-radius:9px;font:inherit;font-weight:600;color:var(--muted);cursor:pointer}.seg button.on{background:var(--card);color:var(--pri);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.rchart{height:auto;max-height:300px}.rchart text{font-size:11px;fill:var(--muted)}.rchart .bv{fill:var(--text);font-weight:700;font-size:10.5px}.rchart .bs{font-size:9.5px}.rchart .bu{font-size:10px}
+.rchart .bar{fill:#1e88c8}.rchart .bar.md{fill:#1565a8}.rchart .bar.hv{fill:#c0392b}.rchart .bar.dry{fill:#d9a441}.rchart .bar.part{opacity:.45}.rchart .refl{stroke:var(--acc,#c8962e);stroke-width:1.5;stroke-dasharray:5 4}.rchart .reft{fill:var(--acc,#c8962e);font-weight:700;font-size:10.5px}
+.rchart-wrap{margin:6px 0 10px;overflow-x:auto}.kpis-s{grid-template-columns:repeat(3,minmax(0,1fr));margin:6px 0 8px}.kpis-s .kpi{padding:10px 12px}.kpis-s .kpi .v{font-size:19px}
+.fc-t{max-height:260px;overflow:auto;margin-top:8px}.fc-tips p{margin:8px 0;padding:8px 10px;border-radius:10px;background:var(--soft);font-size:13px}
 #printArea{display:none}
 .pl{background:#fff;color:#111;display:grid;border:1.5mm solid #111;font-family:Arial,Helvetica,sans-serif;position:relative;overflow:hidden;box-sizing:border-box}.pl-body{min-height:0;overflow:hidden}.pl-side{min-height:0;overflow:hidden}.pl-box.leg{flex:0 1 auto;min-height:0;overflow:hidden}.pl-box.leg.c2{column-count:2;column-gap:2mm}.pl-box.leg.c2 h4{column-span:all}.pl-box.leg .pl-leg{break-inside:avoid}.pl-box.grow{flex:1 1 auto;min-height:0;overflow:hidden}
 .pl-title{border-bottom:.6mm solid #111;padding:3mm 5mm;display:flex;align-items:center;gap:4mm}.pl-title img{height:14mm;max-width:30mm;object-fit:contain}.pl-title h1{font-size:18pt;margin:0}.pl-title p{margin:1mm 0 0;font-size:9pt}
@@ -154,6 +161,7 @@ body.demo #top:after{content:"DEMO";position:absolute;left:50%;top:6px;transform
   .modal{padding:0;align-items:flex-end}.modal-box{max-height:94vh;border-radius:18px 18px 0 0}
   .kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.kpi .v{font-size:18px}#map{height:62vh}
   .crumbs{display:none}
+  .flt{padding:6px}.flt select{flex:1 1 calc(50% - 8px);max-width:none;font-size:13px;padding-left:8px;padding-right:20px}.rchart{min-width:540px}.rchart-wrap{margin-left:-4px;margin-right:-4px}.flt-ico{display:none}.kpis-s .kpi .v{font-size:16px}
   /* MENU BAWAH */
   #bnav{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:24;height:calc(62px + env(safe-area-inset-bottom));padding:0 4px env(safe-area-inset-bottom);background:var(--card);border-top:1px solid var(--line);box-shadow:0 -4px 16px rgba(0,0,0,.06)}
   .bn-i{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border:0;background:none;color:var(--muted);font:inherit;font-size:10.5px;font-weight:600;cursor:pointer;padding:6px 2px;-webkit-tap-highlight-color:transparent}
@@ -171,9 +179,19 @@ body.demo #top:after{content:"DEMO";position:absolute;left:50%;top:6px;transform
 }
 @media (max-width:380px){.bn-i .bl{font-size:9.5px}.bn-i .bi{width:40px}}
 @media (max-width:520px){.toolbar input,.toolbar select{flex:1 1 45%;min-width:0}.g4{grid-template-columns:1fr}}
+@media screen{
+  body.pv{overflow:hidden}body.pv>*:not(#printArea):not(#pvBar):not(#toasts){display:none!important}
+  body.pv #printArea{display:block;position:fixed;left:0;right:0;bottom:0;top:0;z-index:4000;background:#4b5450;overflow:auto;padding:12px;-webkit-overflow-scrolling:touch}
+  body.pv .pv-stage{margin:0 auto;position:relative}body.pv .pl{box-shadow:0 10px 40px rgba(0,0,0,.45)}body.pv #pmap{cursor:grab}
+  #pvBar{position:fixed;left:0;right:0;top:0;z-index:4001;background:var(--card);color:var(--text);border-bottom:1px solid var(--line);padding:8px 12px calc(8px);padding-top:calc(8px + env(safe-area-inset-top));display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;box-shadow:var(--shadow)}
+  #pvBar .pv-t{display:flex;flex-direction:column;line-height:1.2}#pvBar .pv-sc{display:inline-flex;align-items:center;gap:6px;margin:0;font-weight:600}#pvBar .pv-sc select{width:auto}
+  #pvBar .pv-z{display:inline-flex;gap:4px}#pvBar .pv-now{font-size:12.5px;color:var(--muted)}#pvBar .pv-a{margin-left:auto;display:flex;gap:6px}#pvBar .pv-h{flex-basis:100%}
+}
+@media screen and (max-width:700px){#pvBar{gap:6px 8px;padding:6px 8px}#pvBar .pv-a{margin-left:0;width:100%}#pvBar .pv-a .btn{flex:1}#pvBar .pv-h{display:none}#pvBar .pv-now{flex-basis:100%}}
 @media print{
   @page{margin:6mm}
   body.printing>*:not(#printArea){display:none!important}body.printing #printArea{display:block}
+  .pv-stage{width:auto!important;height:auto!important;margin:0!important}.pl{transform:none!important;box-shadow:none!important}
   body.printing{background:#fff}
   body.print-report #view .toolbar,body.print-report #top,body.print-report #side,#bnav,#palmInstall{display:none!important}
   body.print-report #main{margin:0}
@@ -253,17 +271,17 @@ body.demo #top:after{content:"DEMO";position:absolute;left:50%;top:6px;transform
   <div id="printArea"></div>
 
   <!-- Penjaga pemuatan: tampilkan sebab bila aplikasi gagal start, tidak pernah loading tanpa kejelasan -->
-  <script src="config.js?v=1.3.4-4-4"></script>
-  <script src="supabase.js?v=1.3.4-4-4"></script>
-  <script src="supa-api.js?v=1.3.4-4-4"></script>
-  <script>(function(){try{var B="4-4";if(window.PalmSupa&&PalmSupa.build===B)return;if(sessionStorage.getItem("palmos-rl")===B)return;sessionStorage.setItem("palmos-rl",B);var go=function(){location.reload();};if(window.caches)caches.keys().then(function(k){return Promise.all(k.filter(function(n){return /^palmos-/.test(n)&&n!=="palmos-lib";}).map(function(n){return caches.delete(n);}));}).then(go,go);else go();}catch(e){}})();</script>
+  <script src="config.js?v=1.4.0-5-1"></script>
+  <script src="supabase.js?v=1.4.0-5-1"></script>
+  <script src="supa-api.js?v=1.4.0-5-1"></script>
+  <script>(function(){try{var B="5-1";if(window.PalmSupa&&PalmSupa.build===B)return;if(sessionStorage.getItem("palmos-rl")===B)return;sessionStorage.setItem("palmos-rl",B);var go=function(){location.reload();};if(window.caches)caches.keys().then(function(k){return Promise.all(k.filter(function(n){return /^palmos-/.test(n)&&n!=="palmos-lib";}).map(function(n){return caches.delete(n);}));}).then(go,go);else go();}catch(e){}})();</script>
     <script>
   (function () {
     var errs = [], shown = false;
     function show(msg) {
       if (window.__posReady || shown) return; shown = true;
       var el = document.getElementById('splashMsg'); if (!el) return;
-      var f = window.__posFiles || {}, miss = ['App', 'Views', 'Map', 'Layers', 'WorkflowUI', 'OpsUI'].filter(function (n) { return !f[n]; }).map(function (n) { return n + '.html'; });
+      var f = window.__posFiles || {}, miss = ['App', 'Views', 'Map', 'Layers', 'WorkflowUI', 'OpsUI', 'Iklim'].filter(function (n) { return !f[n]; }).map(function (n) { return n + '.html'; });
       el.innerHTML = '<div style="max-width:460px;text-align:center"><b>PALM OS belum dapat dimulai.</b><br><span style="font-size:13px">' + String(msg).replace(/[<>&]/g, '') + '</span>' +
         (miss.length ? '<br><span style="font-size:13px;color:#c0392b">Berkas gagal dimuat (rusak/terpotong saat ditempel): <b>' + miss.join(', ') + '</b>. Jalankan fungsi <b>cekInstalasi</b> di editor untuk melihat baris yang rusak.</span>' : '') +
         '<div style="margin-top:14px;display:flex;gap:8px;justify-content:center;flex-wrap:wrap"><button onclick="location.reload()" style="padding:9px 14px;border-radius:9px;border:1px solid #ccc;background:#fff;cursor:pointer">Muat ulang</button>' +
@@ -587,7 +605,7 @@ async function logout() {
 
 /* ---------- Navigasi ---------- */
 const ICO = { wfx: '\u{1F4DD}', dash: '\u{1F4CA}', org: '\u{1F3E2}', plant: '\u{1F334}', gis: '\u{1F5FA}\uFE0F', agro: '\u{1F9EA}', harv: '\u{1F9FA}', logi: '\u{1F69A}', mill: '\u{1F3ED}', hr: '\u{1F465}', inv: '\u{1F4E6}', proc: '\u{1F6D2}', fin: '\u{1F4B0}', asset: '\u{1F6E0}\uFE0F', comp: '\u{1F6E1}\uFE0F', docs: '\u{1F4C1}', comm: '\u{1F91D}', rpt: '\u{1F4D1}', ai: '\u2728', appr: '\u2705', sys: '\u2699\uFE0F' };
-const SPECIAL = { wfx: [['wfx', 'Beranda Workflow'], ['wfxTodo', 'Perlu Persetujuan Saya'], ['wfxMine', 'Pengajuan Saya'], ['wfxCal', 'Kalender Cuti & Libur']], dash: [['dashboard', 'Ringkasan Eksekutif']], gis: [['map', 'Peta Kebun & Cetak']], rpt: [['reports', 'Pusat Laporan']], ai: [['ai', 'Asisten & Forecast']], appr: [['approvals', 'Menunggu Persetujuan'], ['queue', 'Antrean Offline']], sys: [['settings', 'Pengaturan & Tema'], ['users', 'Pengguna & Role'], ['storage', 'Penyimpanan & Arsip'], ['audit', 'Audit Trail'], ['about', 'Tentang, S&K, Privasi']] };
+const SPECIAL = { agro: [['rain', 'Curah Hujan & Iklim']], wfx: [['wfx', 'Beranda Workflow'], ['wfxTodo', 'Perlu Persetujuan Saya'], ['wfxMine', 'Pengajuan Saya'], ['wfxCal', 'Kalender Cuti & Libur']], dash: [['dashboard', 'Ringkasan Eksekutif']], gis: [['map', 'Peta Kebun & Cetak']], rpt: [['reports', 'Pusat Laporan']], ai: [['ai', 'Asisten & Forecast']], appr: [['approvals', 'Menunggu Persetujuan'], ['queue', 'Antrean Offline']], sys: [['settings', 'Pengaturan & Tema'], ['users', 'Pengguna & Role'], ['storage', 'Penyimpanan & Arsip'], ['audit', 'Audit Trail'], ['about', 'Tentang, S&K, Privasi']] };
 if (SUPA) SPECIAL.sys = SPECIAL.sys.map(x => x[0] === 'storage' ? ['storage', 'Kapasitas Database'] : x);
 function buildNav() {
   const open = ls.get('navOpen', { dash: 1 }), html = [];
@@ -704,10 +722,11 @@ function hBars(data, key, lab, unit) { const mx = Math.max(...data.map(d => d[ke
 
 /* ---------- DASHBOARD ---------- */
 VIEWS.dashboard = async (v) => {
-  crumbs('Executive Dashboard'); await loadRefs(['estates']); const P = Object.assign(periodDefault(), ls.get('dashP', {}));
+  crumbs('Executive Dashboard'); await fltRefs(); const P = Object.assign(periodDefault(), ls.get('dashP', {}), fltGet());
   v.innerHTML = `<div class="page-h"><div><h2>Executive Dashboard</h2><p>Kinerja perkebunan dari data tervalidasi (status \u2265 Diajukan)</p></div>
-    <div class="toolbar"><input type="date" id="dF" value="${P.from}"><input type="date" id="dT" value="${P.to}">${estateSelect('dE', P.estate)}<button class="btn primary" id="dGo">Terapkan</button></div></div><div id="dBody">${skeleton()}</div>`;
-  $('#dGo').onclick = () => { ls.set('dashP', { from: $('#dF').value, to: $('#dT').value, estate: $('#dE').value }); render(S.cur); };
+    <div class="toolbar"><input type="date" id="dF" value="${P.from}"><input type="date" id="dT" value="${P.to}"><button class="btn primary" id="dGo">Terapkan</button></div></div>${fltBar('fltD')}<div id="dBody">${skeleton()}</div>`;
+  $('#dGo').onclick = () => { ls.set('dashP', { from: $('#dF').value, to: $('#dT').value }); render(S.cur); };
+  fltBind('fltD', () => render(S.cur));
   await swr('dash:' + JSON.stringify(P), () => rpc('dashboard', P), (d, stale) => {
     const k = d.kpi, K = (l, val, s, c = '') => `<div class="kpi ${c}"><div class="l">${l}</div><div class="v">${val}</div><div class="s">${s || ''}</div></div>`;
     $('#dBody').innerHTML = `<div class="kpis">
@@ -730,6 +749,49 @@ VIEWS.dashboard = async (v) => {
   });
 };
 function estateSelect(id, val) { const est = (S.refs.estates || []); return `<select id="${id}"><option value="">Semua Estate</option>${est.map(e => `<option value="${esc(e.v)}" ${e.v === val ? 'selected' : ''}>${esc(e.l)}</option>`).join('')}</select>`; }
+
+/* ---------- FILTER GLOBAL: Perusahaan / Region / Estate / Afdeling-Divisi (dipakai Dashboard, Peta, Laporan, Curah Hujan, daftar modul) ---------- */
+const FLT0 = { company: '', region: '', estate: '', division: '' };
+function fltGet() { return Object.assign({}, FLT0, ls.get('flt', {})); }
+function fltActive(f) { f = f || fltGet(); return !!(f.company || f.region || f.estate || f.division); }
+async function fltRefs() {
+  await loadRefs(['companies', 'regions', 'estates', 'divisions']);
+  const R = S.refs, old = (R.estates || []).length && !R.estates.some(x => 'r' in x) || (R.regions || []).length && !R.regions.some(x => 'c' in x);
+  if (old) { try { const r = await rpc('refs', { mods: ['regions', 'estates'] }); Object.assign(S.refs, r); } catch (e) { } }
+}
+function fltOpts(f) {
+  const R = S.refs, co = R.companies || [], rgAll = R.regions || [];
+  const rg = rgAll.filter(r => !f.company || !('c' in r) || r.c === f.company), rgSet = new Set(rg.map(r => r.v));
+  const es = (R.estates || []).filter(e => f.region ? e.r === f.region : f.company ? (!('r' in e) || rgSet.has(e.r)) : true), esSet = new Set(es.map(e => e.v));
+  const dv = (R.divisions || []).filter(d => f.estate ? d.e === f.estate : (f.region || f.company) ? esSet.has(d.e) : true);
+  return { co, rg, es, dv };
+}
+function fltText(f) {
+  f = f || fltGet(); const R = S.refs, nm = (list, v) => { const x = (list || []).find(o => o.v === v); return x ? x.l : v; };
+  if (f.division) return 'Afdeling/Divisi ' + nm(R.divisions, f.division);
+  if (f.estate) return 'Estate ' + nm(R.estates, f.estate);
+  if (f.region) return 'Region ' + nm(R.regions, f.region);
+  if (f.company) return 'Perusahaan ' + nm(R.companies, f.company);
+  return 'Seluruh Estate';
+}
+function fltBar(id) {
+  const f = fltGet(), o = fltOpts(f), sel = (k, list, ph) => `<select data-fk="${k}" title="${esc(ph)}"><option value="">${esc(ph)}</option>${list.map(x => `<option value="${esc(x.v)}" ${x.v === f[k] ? 'selected' : ''}>${esc(x.l)}</option>`).join('')}</select>`;
+  return `<div class="flt" id="${id}"><span class="flt-ico" title="Filter lokasi">\u{1F50E}</span>${sel('company', o.co, 'Semua Perusahaan')}${sel('region', o.rg, 'Semua Region')}${sel('estate', o.es, 'Semua Estate')}${sel('division', o.dv, 'Semua Afdeling/Divisi')}${fltActive(f) ? '<button type="button" class="btn sm flt-x" title="Hapus filter">\u2715</button>' : ''}</div>`;
+}
+function fltBind(id, onChange) {
+  const el = $('#' + id); if (!el) return;
+  const apply = f => { ls.set('flt', f); const n = document.createElement('div'); n.innerHTML = fltBar(id); el.replaceWith(n.firstElementChild); fltBind(id, onChange); onChange && onChange(f); };
+  $$('#' + id + ' select').forEach(s => s.onchange = () => {
+    const f = fltGet(), k = s.dataset.fk; f[k] = s.value;
+    if (k === 'company') { f.region = ''; f.estate = ''; f.division = ''; }
+    if (k === 'region') { f.estate = ''; f.division = ''; }
+    if (k === 'estate') { f.division = ''; }
+    if (k === 'division' && f.division && !f.estate) { const d = (S.refs.divisions || []).find(x => x.v === f.division); if (d && d.e) f.estate = d.e; }
+    if (k === 'estate' && f.estate && !f.region) { const e = (S.refs.estates || []).find(x => x.v === f.estate); if (e && e.r) f.region = e.r; }
+    apply(f);
+  });
+  const x = el.querySelector('.flt-x'); if (x) x.onclick = () => apply(Object.assign({}, FLT0));
+}
 /* Referensi (dropdown): pakai cache seketika, segarkan di latar belakang; permintaan yang sama tidak dikirim dua kali. */
 async function loadRefs(mods) {
   const need = mods.filter(m => !S.refs[m]);
@@ -759,15 +821,17 @@ VIEWS.mod = async (v, p) => {
   if (!can(sc.g, 'V')) return v.innerHTML = `<div class="errbox">Anda tidak memiliki akses ke modul ini.</div>`;
   await loadRefs(refsOf(p.mod));
   const st = Object.assign({ page: 1, size: 50, q: p.q || '', filters: {}, sort: 'updated_at', dir: 'desc' }, ls.get('st:' + p.mod, {}), p.q ? { q: p.q, page: 1 } : {});
+  const useF = !!sc.scope || ['companies', 'regions', 'estates', 'divisions'].indexOf(p.mod) > -1; if (useF) { await fltRefs(); if (sc.scope) delete st.filters[sc.scope]; }
+  const fq = () => useF ? fltGet() : {};
   const cols = sc.fields.filter(f => !f.hidden && !f.big).slice(0, 9), hasDate = sc.fields.find(f => f.type === 'date');
   v.innerHTML = `<div class="page-h"><div><h2>${esc(sc.t)}</h2><p>${sc.wf ? 'Workflow: Draft \u2192 Diajukan \u2192 Diverifikasi \u2192 Disetujui \u2192 Diposting' : 'Master data'}</p></div>
    <div class="toolbar">${can(sc.g, 'E') ? `<button class="btn primary" id="mNew">\uFF0B Baru</button><button class="btn" id="mImp">\u2B06 Impor CSV</button>${p.mod === 'blocks' ? '<button class="btn acc" id="mGeo">\u{1F5FA} Impor Blok SHP/GeoJSON/KML</button>' : ''}` : ''}<button class="btn" id="mExp">\u2B07 Ekspor Excel/CSV</button><button class="btn" id="mPrt">\u{1F5A8} Cetak</button></div></div>
-   <div class="toolbar"><input id="mQ" placeholder="Cari\u2026" value="${esc(st.q)}">${sc.scope ? estateSelect('mE', st.filters[sc.scope] || '') : ''}
+   <div class="toolbar"><input id="mQ" placeholder="Cari\u2026" value="${esc(st.q)}">
    ${sc.wf ? `<select id="mS"><option value="">Semua status</option>${Object.keys(STL).filter(k => k !== 'ACTIVE').map(k => `<option value="${k}" ${st.filters.status === k ? 'selected' : ''}>${STL[k]}</option>`).join('')}</select>` : ''}
    ${hasDate ? `<input type="date" id="mF" value="${st.filters._from || ''}" title="Dari"><input type="date" id="mT" value="${st.filters._to || ''}" title="Sampai">` : ''}</div>
-   <div id="mTbl">${skeleton()}</div>`;
+   ${useF ? fltBar('fltM') : ''}<div id="mTbl">${skeleton()}</div>`;
   const reload = () => { ls.set('st:' + p.mod, Object.assign({}, st, { q: '' })); loadList(); };
-  const loadList = () => swr('l:' + p.mod + ':' + JSON.stringify(st), () => rpc('list', Object.assign({ mod: p.mod }, st)), d => drawTable(d), 20000).catch(e => $('#mTbl').innerHTML = `<div class="errbox">${esc(e.message)}</div>`);
+  const loadList = () => swr('l:' + p.mod + ':' + JSON.stringify(st) + JSON.stringify(fq()), () => rpc('list', Object.assign({ mod: p.mod }, st, fq())), d => drawTable(d), 20000).catch(e => $('#mTbl').innerHTML = `<div class="errbox">${esc(e.message)}</div>`);
   const drawTable = d => {
     if (!d.rows.length) return $('#mTbl').innerHTML = emptyBox(st.q || Object.values(st.filters).some(Boolean) ? 'Tidak ada data yang cocok dengan filter' : 'Belum ada data. Klik "\uFF0B Baru" untuk menambah.');
     const th = cols.map(c => `<th data-k="${c.key}" class="${c.type === 'number' ? 'num' : ''}">${esc(c.label)}${st.sort === c.key ? (st.dir === 'asc' ? ' \u25B2' : ' \u25BC') : ''}</th>`).join('') + '<th>Status</th>';
@@ -780,9 +844,9 @@ VIEWS.mod = async (v, p) => {
     $('#pPrev').onclick = () => { st.page--; reload(); }; $('#pNext').onclick = () => { st.page++; reload(); };
   };
   const bind = (id, fn) => { const el = $('#' + id); if (el) el.onchange = el.oninput = debounce(() => { fn(el.value); st.page = 1; reload(); }, 300); };
-  bind('mQ', x => st.q = x); bind('mE', x => st.filters[sc.scope] = x); bind('mS', x => st.filters.status = x); bind('mF', x => st.filters._from = x); bind('mT', x => st.filters._to = x);
+  bind('mQ', x => st.q = x);  fltBind('fltM', () => { st.page = 1; loadList(); }); bind('mS', x => st.filters.status = x); bind('mF', x => st.filters._from = x); bind('mT', x => st.filters._to = x);
   if ($('#mNew')) { $('#mNew').onclick = () => openForm(p.mod, null); $('#mImp').onclick = () => importCSV(p.mod); if ($('#mGeo')) $('#mGeo').onclick = () => importBlocksGeo(); }
-  $('#mExp').onclick = () => exportMod(p.mod, st); $('#mPrt').onclick = () => { document.body.classList.add('print-report'); window.print(); setTimeout(() => document.body.classList.remove('print-report'), 500); };
+  $('#mExp').onclick = () => exportMod(p.mod, Object.assign({}, st, fq())); $('#mPrt').onclick = () => { document.body.classList.add('print-report'); window.print(); setTimeout(() => document.body.classList.remove('print-report'), 500); };
   S.reloadList = () => { bust('l:' + p.mod); loadList(); };
   loadList();
 };
@@ -946,24 +1010,24 @@ VIEWS.queue = async (v) => {
 };
 
 /* ---------- LAPORAN ---------- */
-const REPORTS = [['production', 'Produksi TBS (per Estate/Afdeling/Blok/Pemanen/Tanggal)'], ['harvester', 'Produktivitas & Premi Pemanen'], ['quality', 'Mutu Buah per Afdeling'], ['reconcile', 'Rekonsiliasi Panen \u2192 SPB \u2192 PKS'], ['mill', 'Produksi PKS (OER/KER)'], ['fert', 'Realisasi Pemupukan vs Rekomendasi'], ['lsu', 'Histori LSU / Status Hara'], ['stock', 'Saldo & Nilai Persediaan'], ['attendance', 'Rekap Kehadiran'], ['budget', 'Budget vs Actual'], ['trial_balance', 'Neraca Saldo'], ['compliance', 'Register Legal & Temuan']];
+const REPORTS = [['production', 'Produksi TBS (per Estate/Afdeling/Blok/Pemanen/Tanggal)'], ['harvester', 'Produktivitas & Premi Pemanen'], ['quality', 'Mutu Buah per Afdeling/Divisi'], ['reconcile', 'Rekonsiliasi Panen \u2192 SPB \u2192 PKS'], ['mill', 'Produksi PKS (OER/KER)'], ['fert', 'Realisasi Pemupukan vs Rekomendasi'], ['lsu', 'Histori LSU / Status Hara'], ['stock', 'Saldo & Nilai Persediaan'], ['attendance', 'Rekap Kehadiran'], ['budget', 'Budget vs Actual'], ['trial_balance', 'Neraca Saldo'], ['compliance', 'Register Legal & Temuan']];
 VIEWS.reports = async (v, p) => {
-  crumbs('Laporan & Analitik'); await loadRefs(['estates']); const P = Object.assign(periodDefault(), { type: 'production', group: 'estate_code' }, ls.get('rptP', {}), p);
+  crumbs('Laporan & Analitik'); await fltRefs(); const P = Object.assign(periodDefault(), { type: 'production', group: 'estate_code' }, ls.get('rptP', {}), p);
   v.innerHTML = `<div class="page-h"><div><h2>Pusat Laporan</h2><p>Laporan otomatis dengan periode & identitas sumber data</p></div></div>
   <div class="card"><div class="toolbar"><select id="rT">${REPORTS.map(([k, l]) => `<option value="${k}" ${P.type === k ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>
-   <select id="rG" title="Kelompok">${[['estate_code', 'per Estate'], ['division_code', 'per Afdeling'], ['block_code', 'per Blok'], ['harvester_no', 'per Pemanen'], ['h_date', 'per Tanggal']].map(([k, l]) => `<option value="${k}" ${P.group === k ? 'selected' : ''}>${l}</option>`).join('')}</select>
-   <input type="date" id="rF" value="${P.from}"><input type="date" id="rTo" value="${P.to}">${estateSelect('rE', P.estate)}<label class="chk"><input type="checkbox" id="rD" ${P.draft ? 'checked' : ''}> termasuk Draft</label>
-   <button class="btn primary" id="rGo">Tampilkan</button><button class="btn" id="rX">\u2B07 Excel/CSV</button><button class="btn" id="rP">\u{1F5A8} PDF</button></div><div id="rBody">${emptyBox('Pilih jenis laporan lalu klik Tampilkan', '\u{1F4D1}')}</div></div>`;
+   <select id="rG" title="Kelompok">${[['estate_code', 'per Estate'], ['division_code', 'per Afdeling/Divisi'], ['block_code', 'per Blok'], ['harvester_no', 'per Pemanen'], ['h_date', 'per Tanggal']].map(([k, l]) => `<option value="${k}" ${P.group === k ? 'selected' : ''}>${l}</option>`).join('')}</select>
+   <input type="date" id="rF" value="${P.from}"><input type="date" id="rTo" value="${P.to}"><label class="chk"><input type="checkbox" id="rD" ${P.draft ? 'checked' : ''}> termasuk Draft</label>
+   <button class="btn primary" id="rGo">Tampilkan</button><button class="btn" id="rX">\u2B07 Excel/CSV</button><button class="btn" id="rP">\u{1F5A8} PDF</button></div>${fltBar('fltR')}<div id="rBody">${emptyBox('Pilih jenis laporan lalu klik Tampilkan', '\u{1F4D1}')}</div></div>`;
   let last = null;
   const run = async () => {
-    const q = { type: $('#rT').value, group: $('#rG').value, from: $('#rF').value, to: $('#rTo').value, estate: $('#rE').value, draft: $('#rD').checked }; ls.set('rptP', q); $('#rG').style.display = q.type === 'production' ? '' : 'none';
+    const q = { type: $('#rT').value, group: $('#rG').value, from: $('#rF').value, to: $('#rTo').value, draft: $('#rD').checked }; ls.set('rptP', q); Object.assign(q, fltGet()); $('#rG').style.display = q.type === 'production' ? '' : 'none';
     $('#rBody').innerHTML = skeleton();
     try { const r = last = await rpc('report', q, { timeout: 90000 });
-      $('#rBody').innerHTML = `<div style="margin:6px 0 12px"><h3>${esc(r.title)}</h3><div class="muted small">Periode ${esc(r.period.from)} s.d. ${esc(r.period.to)} ${r.period.estate ? '\u00B7 Estate ' + esc(r.period.estate) : ''} \u00B7 Dicetak oleh ${esc(r.by)} \u00B7 ${esc(String(r.generated).replace('T', ' ').slice(0, 19))} UTC<br>Sumber: ${esc(r.source)}</div>${r.note ? `<p class="small" style="color:var(--warn)">${esc(r.note)}</p>` : ''}</div>` +
+      $('#rBody').innerHTML = `<div style="margin:6px 0 12px"><h3>${esc(r.title)}</h3><div class="muted small">Periode ${esc(r.period.from)} s.d. ${esc(r.period.to)} \u00B7 ${esc(fltText())} \u00B7 Dicetak oleh ${esc(r.by)} \u00B7 ${esc(String(r.generated).replace('T', ' ').slice(0, 19))} UTC<br>Sumber: ${esc(r.source)}</div>${r.note ? `<p class="small" style="color:var(--warn)">${esc(r.note)}</p>` : ''}</div>` +
         (r.rows.length ? `<div class="tbl-wrap"><table><thead><tr>${r.cols.map(c => `<th class="${c.num ? 'num' : ''}">${esc(c.l)}</th>`).join('')}</tr></thead><tbody>${r.rows.map(x => `<tr>${r.cols.map(c => `<td class="${c.num ? 'num' : ''}">${c.num ? fmtAuto(x[c.k]) : esc(x[c.k])}</td>`).join('')}</tr>`).join('')}</tbody><tfoot><tr>${r.cols.map((c, i) => `<td class="${c.num ? 'num' : ''}">${i === 0 ? 'TOTAL' : (r.totals[c.k] != null ? fmtAuto(r.totals[c.k]) : '')}</td>`).join('')}</tr></tfoot></table></div>` : emptyBox('Tidak ada data pada periode/filter ini'));
     } catch (e) { $('#rBody').innerHTML = `<div class="errbox">${esc(e.message)}</div>`; }
   };
-  $('#rGo').onclick = run; $('#rT').onchange = () => $('#rG').style.display = $('#rT').value === 'production' ? '' : 'none'; $('#rT').onchange();
+  $('#rGo').onclick = run; fltBind('fltR', () => { if (last) run(); }); $('#rT').onchange = () => $('#rG').style.display = $('#rT').value === 'production' ? '' : 'none'; $('#rT').onchange();
   $('#rX').onclick = () => last ? download(`laporan_${last.type}_${last.period.from}_${last.period.to}.csv`, toCSV(last.cols, demoCut(last.rows))) : toast('Tampilkan laporan dulu', 'warn');
   $('#rP').onclick = () => { if (!last) return toast('Tampilkan laporan dulu', 'warn'); document.body.classList.add('print-report'); window.print(); setTimeout(() => document.body.classList.remove('print-report'), 500); };
 };
@@ -1032,7 +1096,7 @@ VIEWS.settings = async (v) => {
 VIEWS.users = async (v) => {
   crumbs('Pengguna & Role'); if (!can('sys', 'V')) return v.innerHTML = '<div class="errbox">Khusus administrator</div>';
   await loadRefs(['estates', 'regions', 'divisions']);
-  v.innerHTML = `<div class="page-h"><div><h2>Pengguna & Role</h2><p>RBAC 19 role + scope data (Semua/Region/Estate/Afdeling)</p></div>${can('sys', 'A') ? '<button class="btn primary" id="uNew">\uFF0B Pengguna</button>' : ''}</div><div id="uBody">${skeleton()}</div>`;
+  v.innerHTML = `<div class="page-h"><div><h2>Pengguna & Role</h2><p>RBAC 19 role + scope data (Semua/Region/Estate/Afdeling/Divisi)</p></div>${can('sys', 'A') ? '<button class="btn primary" id="uNew">\uFF0B Pengguna</button>' : ''}</div><div id="uBody">${skeleton()}</div>`;
   const load = async () => { const us = await rpc('users'); $('#uBody').innerHTML = `<div class="tbl-wrap"><table><thead><tr><th>Username</th><th>Nama</th><th>Role</th><th>Scope</th><th>MFA</th><th>Login terakhir</th><th>Status</th></tr></thead><tbody>${us.map(u => `<tr data-u='${esc(JSON.stringify(u))}'><td>${esc(u.username)}</td><td>${esc(u.name)}</td><td>${esc(u.roleTitle)}</td><td>${esc(u.scope_type)} ${esc(u.scope_codes)}</td><td>${u.mfa_on ? '\u2714' : '-'}</td><td>${esc(String(u.last_login || '').slice(0, 16).replace('T', ' '))}</td><td>${u.active ? stBadge('ACTIVE') : '<span class="badge st-CANCELLED">Nonaktif</span>'}</td></tr>`).join('')}</tbody></table></div>`;
     $$('#uBody tr[data-u]').forEach(tr => tr.onclick = () => userForm(JSON.parse(tr.dataset.u))); };
   const userForm = (u) => {
@@ -1175,7 +1239,7 @@ function defaultLegend() {
 }
 function legend() { if (!G.legend) G.legend = ls.get('legend:' + G.theme) || defaultLegend(); return G.legend; }
 function styleFor(f) { const c = classify(f.properties), it = legend().find(l => l.key === c) || { color: '#607d8b' }; return { color: '#1b1b1b', weight: 1, fillColor: it.color, fillOpacity: .62 }; }
-function popupHTML(p) { return `<b>Blok ${esc(p.code)}</b><br>Estate ${esc(p.estate)} \u00B7 Afdeling ${esc(p.division)}<br>Status ${esc(p.status)} \u00B7 TT ${esc(p.year)} \u00B7 ${esc(p.variety || '')}<br>Luas ${fmt(p.ha, 2)} ha \u00B7 ${fmt(p.palms)} pokok \u00B7 SPH ${esc(p.sph)}<br>Produksi periode: <b>${fmt(p.ton, 2)} t</b> (${fmt(p.ton_ha, 3)} t/ha)${p.lsu ? '<br>LSU: ' + esc(p.lsu) : ''}`; }
+function popupHTML(p) { return `<b>Blok ${esc(p.code)}</b><br>Estate ${esc(p.estate)} \u00B7 Afdeling/Divisi ${esc(p.division)}<br>Status ${esc(p.status)} \u00B7 TT ${esc(p.year)} \u00B7 ${esc(p.variety || '')}<br>Luas ${fmt(p.ha, 2)} ha \u00B7 ${fmt(p.palms)} pokok \u00B7 SPH ${esc(p.sph)}<br>Produksi periode: <b>${fmt(p.ton, 2)} t</b> (${fmt(p.ton_ha, 3)} t/ha)${p.lsu ? '<br>LSU: ' + esc(p.lsu) : ''}`; }
 
 function drawBlocks(target, data, withLabels) {
   const lyr = L.geoJSON(data.blocks, { style: f => styleFor(f), filter: f => (legend().find(l => l.key === classify(f.properties)) || { on: true }).on, onEachFeature: (f, l) => { l.bindPopup(popupHTML(f.properties)); if (withLabels) l.bindTooltip(f.properties.code, { permanent: true, direction: 'center', className: 'blk-lbl' }); } });
@@ -1190,9 +1254,9 @@ function drawPoints(target, data, store) {
 VIEWS.map = async (v) => {
   if (!(window.L && L.map)) { v.innerHTML = '<div class="card"><div class="skel" style="width:40%"></div><p class="muted">Memuat pustaka peta\u2026</p></div>'; }
   await ensureLeaflet();
-  crumbs('GIS & Peta'); await loadRefs(['estates']); const P = Object.assign(periodDefault(), ls.get('mapP', {}));
+  crumbs('GIS & Peta'); await fltRefs(); const P = Object.assign(periodDefault(), ls.get('mapP', {}));
   v.innerHTML = `<div class="page-h"><div><h2>Peta Kebun</h2><p>Batas blok dari Master Blok, titik lapangan ber-GPS, layer impor, dan cetak peta PDF</p></div>
-   <div class="toolbar">${estateSelect('gE', P.estate)}<input type="date" id="gF" value="${P.from}"><input type="date" id="gT" value="${P.to}"><button class="btn" id="gGo">Muat</button><button class="btn acc" id="gPrint">\u{1F5A8} Cetak Peta A4/A3</button></div></div>
+   <div class="toolbar"><input type="date" id="gF" value="${P.from}"><input type="date" id="gT" value="${P.to}"><button class="btn" id="gGo">Muat</button><button class="btn acc" id="gPrint">\u{1F5A8} Cetak Peta A4/A3</button></div></div>${fltBar('fltG')}
    <div class="map-wrap"><div id="map"></div><div class="map-panel card">
     <h3>Tematik</h3><select id="gTh">${[['status', 'Status tanaman (TBM/TM/TT)'], ['year', 'Tahun tanam'], ['prod', 'Produktivitas periode (t/ha)'], ['lsu', 'Status hara LSU']].map(([k, l]) => `<option value="${k}" ${G.theme === k ? 'selected' : ''}>${l}</option>`).join('')}</select>
     <label class="chk"><input type="checkbox" id="gLbl" ${G.labels ? 'checked' : ''}> Label kode blok</label>
@@ -1230,10 +1294,10 @@ VIEWS.map = async (v) => {
   $('#gLoc').onclick = async () => { try { const g = await getGPS(); L.circle([g.lat, g.lng], { radius: g.acc, color: '#1976d2' }).addTo(m); L.marker([g.lat, g.lng]).addTo(m).bindPopup(`Lokasi Anda<br>${g.lat}, ${g.lng} (\u00B1${g.acc} m)`).openPopup(); m.setView([g.lat, g.lng], 16); } catch (e) { toast(e.message, 'err'); } };
   $('#gImp').onclick = () => addLayerDialog();
   $('#gPrint').onclick = () => printDialog();
-  const load = () => { const q = { estate: $('#gE').value, from: $('#gF').value, to: $('#gT').value }; ls.set('mapP', q);
+  const load = () => { const q = { from: $('#gF').value, to: $('#gT').value }; ls.set('mapP', q); Object.assign(q, fltGet());
     return swr('map:' + JSON.stringify(q), () => rpc('mapData', q, { timeout: 90000 }), (d) => { G.data = d; redraw(); if (d.blocks.features.length && G.blocks.getBounds().isValid()) m.fitBounds(G.blocks.getBounds(), { padding: [20, 20] }); }, 60000)
       .catch(e => toast(e.message, 'err')); };
-  $('#gGo').onclick = load; setTimeout(() => m.invalidateSize(), 120); load(); LYR.restore().catch(e => toast('Layer tambahan: ' + e.message, 'warn'));
+  $('#gGo').onclick = load; fltBind('fltG', () => load()); setTimeout(() => m.invalidateSize(), 120); load(); LYR.restore().catch(e => toast('Layer tambahan: ' + e.message, 'warn'));
 };
 
 async function linkBlocks(u) {
@@ -1252,16 +1316,16 @@ async function linkBlocks(u) {
 
 /* ---------- CETAK PETA (layout gaya ArcGIS) ---------- */
 function printDialog() {
-  const p = Object.assign({ paper: 'A4', orient: 'landscape', title: 'PETA ' + ({ status: 'STATUS TANAMAN', year: 'TAHUN TANAM', prod: 'PRODUKTIVITAS', lsu: 'STATUS HARA LSU' }[G.theme] || 'KEBUN'), sub: S.settings.app_title + ' \u2014 ' + ($('#gE').value || 'Seluruh Estate'), author: S.boot.user.name, note: '', grid: true, labels: G.labels, frame: true }, ls.get('printOpt', {}));
+  const p = Object.assign({ paper: 'A4', orient: 'landscape', title: 'PETA ' + ({ status: 'STATUS TANAMAN', year: 'TAHUN TANAM', prod: 'PRODUKTIVITAS', lsu: 'STATUS HARA LSU' }[G.theme] || 'KEBUN'), sub: S.settings.app_title + ' \u2014 ' + fltText(), author: S.boot.user.name, note: '', grid: true, labels: G.labels, frame: true }, ls.get('printOpt', {}));
   const b = document.createElement('div');
   b.innerHTML = `<div class="grid g2"><label>Ukuran kertas<select id="pPa"><option ${p.paper === 'A4' ? 'selected' : ''}>A4</option><option ${p.paper === 'A3' ? 'selected' : ''}>A3</option></select></label>
    <label>Orientasi<select id="pOr"><option value="landscape" ${p.orient === 'landscape' ? 'selected' : ''}>Lanskap</option><option value="portrait" ${p.orient === 'portrait' ? 'selected' : ''}>Potret</option></select></label></div>
    <label>Judul peta<input id="pTi" value="${esc(p.title)}"></label><label>Subjudul<input id="pSu" value="${esc(p.sub)}"></label><label>Disusun oleh<input id="pAu" value="${esc(p.author)}"></label><label>Catatan / sumber tambahan<textarea id="pNo">${esc(p.note)}</textarea></label>
    <label class="chk"><input type="checkbox" id="pGr" ${p.grid ? 'checked' : ''}> Grid koordinat (graticule)</label><label class="chk"><input type="checkbox" id="pLb" ${p.labels ? 'checked' : ''}> Label kode blok</label>
-   <p class="muted small">Legenda mengikuti panel Legenda (label & warna dapat diedit di sana). Di dialog cetak browser pilih "Simpan sebagai PDF", skala 100%, dan aktifkan "Grafik latar belakang".</p>`;
-  const f = document.createElement('div'); f.innerHTML = '<button class="btn primary">Buat Layout &amp; Cetak</button>';
+   <p class="muted small">Setelah ini muncul <b>pratinjau</b>: atur skala (mis. 1:10.000) dan geser peta di kertas sebelum dicetak. Legenda mengikuti panel Legenda. Di dialog cetak browser pilih "Simpan sebagai PDF", skala 100%, dan aktifkan "Grafik latar belakang".</p>`;
+  const f = document.createElement('div'); f.innerHTML = '<button class="btn primary">Buka Pratinjau Cetak</button>';
   openModal('Cetak Peta PDF', b, f);
-  f.onclick = () => { const o = { paper: $('#pPa').value, orient: $('#pOr').value, title: $('#pTi').value, sub: $('#pSu').value, author: $('#pAu').value, note: $('#pNo').value, grid: $('#pGr').checked, labels: $('#pLb').checked }; ls.set('printOpt', o); closeModal(); setTimeout(() => buildPrint(o), 150); };
+  f.onclick = () => { const o = { paper: $('#pPa').value, orient: $('#pOr').value, title: $('#pTi').value, sub: $('#pSu').value, author: $('#pAu').value, note: $('#pNo').value, grid: $('#pGr').checked, labels: $('#pLb').checked, scale: (ls.get('printOpt', {}) || {}).scale || 0 }; ls.set('printOpt', o); closeModal(); setTimeout(() => buildPrint(o), 150); };
 }
 function niceDist(m) { const p = Math.pow(10, Math.floor(Math.log10(m))), n = m / p; return (n >= 5 ? 5 : n >= 2 ? 2 : 1) * p; }
 /* ---------- Graticule bingkai (label koordinat di luar garis tepi peta, gaya ArcGIS) ---------- */
@@ -1284,7 +1348,7 @@ function drawGraticule(pm) {
     const py = pm.latLngToContainerPoint([y, b.getCenter().lng]).y; if (py < pad || py > sz.y - pad) continue; const t = fmtDMS(y, true, st);
     out.push(`<span class="gl l" style="top:${py.toFixed(1)}px">${t}</span><span class="gl r" style="top:${py.toFixed(1)}px">${t}</span><i class="tk h" style="top:${py.toFixed(1)}px;left:-1.6mm"></i><i class="tk h" style="top:${py.toFixed(1)}px;right:-1.6mm"></i>`);
   }
-  L.layerGroup(lines).addTo(pm); if (gl) gl.innerHTML = out.join('');
+  const lg = L.layerGroup(lines).addTo(pm); if (gl) gl.innerHTML = out.join(''); return lg;
 }
 async function buildPrint(o) {
   await ensureLeaflet();
@@ -1292,31 +1356,78 @@ async function buildPrint(o) {
   let pst = $('#pageStyle'); if (!pst) { pst = document.createElement('style'); pst.id = 'pageStyle'; document.head.appendChild(pst); }
   pst.textContent = `@media print{@page{size:${o.paper} ${o.orient};margin:${mg}mm}}`;
   const pa = $('#printArea'), leg = legend().filter(l => l.on), nLeg = leg.length + legendItemsExtra().length + Object.keys(G.pts).length, now = new Date();
-  pa.innerHTML = `<div class="pl" style="width:${fw}mm;height:${fh}mm;grid-template-rows:${o.paper === 'A3' ? 26 : 21}mm minmax(0,1fr)">${S.boot.license.demo ? '<div class="pl-wm">VERSI DEMO \u00B7 PALM OS</div>' : ''}
+  pa.innerHTML = `<div class="pv-stage"><div class="pl" style="width:${fw}mm;height:${fh}mm;grid-template-rows:${o.paper === 'A3' ? 26 : 21}mm minmax(0,1fr)">${S.boot.license.demo ? '<div class="pl-wm">VERSI DEMO \u00B7 PALM OS</div>' : ''}
    <div class="pl-title"><img src="${esc(S.settings.logo || DEF_LOGO)}"><div style="flex:1"><h1>${esc(o.title)}</h1><p>${esc(o.sub)}</p></div><div style="text-align:right;font-size:8pt">${esc(S.settings.app_title)}<br>${now.toLocaleDateString('id-ID', { day: '2-digit', month: 'long', year: 'numeric' })}</div></div>
    <div class="pl-body" style="grid-template-columns:1fr ${side + (nLeg > 14 ? 18 : 0)}mm"><div class="pl-map ${o.grid ? 'framed' : ''}"><div id="pmap" style="position:absolute;inset:${o.grid ? 7 : 0}mm"></div><div class="pl-gl" id="pGl" style="inset:${o.grid ? 7 : 0}mm"></div><div class="pl-north"><svg viewBox="0 0 40 52" width="100%"><polygon points="20,2 32,40 20,32 8,40" fill="#111"/><polygon points="20,2 20,32 8,40" fill="#fff" stroke="#111" stroke-width="1"/><text x="20" y="51" text-anchor="middle" font-size="11" font-weight="700">U</text></svg></div><div class="pl-scale" id="pScale"></div></div>
    <div class="pl-side"><div class="pl-box leg ${nLeg > 14 ? 'c2' : ''}" style="font-size:${nLeg > 24 ? 6.5 : nLeg > 14 ? 7.2 : 8.5}pt"><h4>Legenda</h4>${leg.map(l => `<div class="pl-leg"><span class="sw" style="background:${l.color}"></span>${esc(l.label)}</div>`).join('')}${Object.keys(G.pts).filter(k => G.map && G.map.hasLayer(G.pts[k])).map(k => `<div class="pl-leg"><span class="sw" style="background:${PT_COL[k]};border-radius:50%;width:4mm"></span>${esc(k)}</div>`).join('')}${legendItemsExtra().map(it => legendItemHTML(it, true)).join('')}</div>
     <div class="pl-box"><h4>Informasi Peta</h4>Sistem koordinat: Geografis WGS 84 (EPSG:4326)<br>Tampilan: Web Mercator<br><span id="pRatio"></span><br>Peta dasar: ${esc(G.base || 'OpenStreetMap')}<br>Periode data: ${esc(($('#gF') || {}).value || '-')} s.d. ${esc(($('#gT') || {}).value || '-')}</div>
     <div class="pl-box"><h4>Ringkasan</h4>${G.data ? `${G.data.blocks.features.length} blok \u00B7 ${fmt(G.data.blocks.features.reduce((s, f) => s + f.properties.ha, 0), 1)} ha<br>Produksi periode ${fmt(G.data.blocks.features.reduce((s, f) => s + f.properties.ton, 0), 2)} ton` : '-'}</div>
     <div class="pl-box grow"><h4>Catatan</h4>${esc(o.note || 'Batas blok bersumber dari Master Blok PALM OS. Luas resmi mengacu data legal/operasional perusahaan.')}</div>
-    <div class="pl-box" style="border-bottom:0;font-size:7.5pt">Disusun oleh: ${esc(o.author)}<br>Dicetak: ${esc(now.toLocaleString('id-ID'))}<br>Sumber: PALM OS Enterprise v${esc(S.boot.app.VERSION)}<br>${esc((BASES[G.base] || BASES.OpenStreetMap)[1])}</div></div></div></div>`;
-  document.body.classList.add('printing'); pa.style.display = 'block';
-  const pm = L.map('pmap', { maxZoom: 20, zoomControl: false, attributionControl: false, zoomSnap: 0.1, fadeAnimation: false, zoomAnimation: false });
-  const [u] = BASES[G.base] || BASES.OpenStreetMap, tl = L.tileLayer(u, { maxZoom: 19, crossOrigin: true }).addTo(pm);
+    <div class="pl-box" style="border-bottom:0;font-size:7.5pt">Disusun oleh: ${esc(o.author)}<br>Dicetak: ${esc(now.toLocaleString('id-ID'))}<br>Sumber: PALM OS Enterprise v${esc(S.boot.app.VERSION)}<br>${esc((BASES[G.base] || BASES.OpenStreetMap)[1])}</div></div></div></div></div>`;
+  document.body.classList.add('pv'); pa.style.display = 'block';
+  const pm = L.map('pmap', { maxZoom: 22, zoomControl: false, attributionControl: false, zoomSnap: 0, zoomDelta: 0.25, wheelPxPerZoomLevel: 140, fadeAnimation: false, zoomAnimation: false, boxZoom: false, keyboard: false });
+  const [u] = BASES[G.base] || BASES.OpenStreetMap, tl = L.tileLayer(u, { maxZoom: 22, maxNativeZoom: 19, crossOrigin: true }).addTo(pm);
   const bl = G.data ? drawBlocks(pm, G.data, o.labels) : null; if (G.data) drawPoints(pm, { points: G.data.points.filter(p => G.pts[p.layer] && G.map.hasLayer(G.pts[p.layer])) });
   const bounds = G.map ? G.map.getBounds() : (bl && bl.getBounds()); pm.invalidateSize(); if (bounds && bounds.isValid()) pm.fitBounds(bounds, { padding: [8, 8], animate: false }); else pm.setView([0, 0], 2);
   await addLayersToPrint(pm); if (bl && bl.bringToFront) bl.bringToFront();
   pm.invalidateSize(); if (bounds && bounds.isValid()) pm.fitBounds(bounds, { padding: [8, 8], animate: false });
-  /* skala & rasio */
-  const c = pm.getCenter(), sz = pm.getSize(), mpp = pm.distance(pm.containerPointToLatLng([0, sz.y / 2]), pm.containerPointToLatLng([sz.x, sz.y / 2])) / sz.x, mmPx = 96 / 25.4, ratio = Math.round(mpp * mmPx * 1000 / 100) * 100;
-  const target = niceDist(mpp * mmPx * 40), segs = 4, mmLen = target / (mpp * mmPx);
-  $('#pScale').innerHTML = `<div style="width:${mmLen.toFixed(1)}mm"><div class="bar">${'<i></i>'.repeat(segs)}</div><div style="display:flex;justify-content:space-between"><span>0</span><span>${target >= 1000 ? (target / 1000) + ' km' : target + ' m'}</span></div></div>`;
-  $('#pRatio').textContent = 'Skala \u2248 1 : ' + ratio.toLocaleString('id-ID') + ' (pada cetak 100%)'; void c;
-  if (o.grid) drawGraticule(pm);
-  toast('Menyiapkan ubin peta untuk dicetak\u2026');
-  await new Promise(res => { let done = false; const fin = () => { if (!done) { done = true; res(); } }; tl.on('load', () => setTimeout(fin, 600)); setTimeout(fin, 6000); });
-  const cleanup = () => { document.body.classList.remove('printing'); pa.style.display = ''; try { pm.remove(); } catch (e) { } pa.innerHTML = ''; window.removeEventListener('afterprint', cleanup); };
-  window.addEventListener('afterprint', cleanup); window.print(); setTimeout(() => { if (document.body.classList.contains('printing')) cleanup(); }, 60000);
+  pvOpen(pm, tl, o, bounds);
+}
+/* ---------- PRATINJAU CETAK: skala kustom + geser peta sebelum PDF ---------- */
+const PV_SCALES = [500, 1000, 2500, 5000, 10000, 15000, 20000, 25000, 50000, 100000, 250000];
+const pvDen = pm => { const c = pm.getCenter(); return 156543.03392 * Math.cos(c.lat * Math.PI / 180) / Math.pow(2, pm.getZoom()) * 96 / 0.0254; };
+function pvSetScale(pm, den) { const c = pm.getCenter(), z = Math.log2(156543.03392 * Math.cos(c.lat * Math.PI / 180) / (den * 0.0254 / 96)); pm.setView(c, Math.max(1, Math.min(22, z)), { animate: false }); }
+function pvRound(d) { const p = Math.pow(10, Math.max(0, Math.floor(Math.log10(d)) - 1)); return Math.round(d / p) * p; }
+function pvOpen(pm, tl, o, bounds) {
+  const pa = $('#printArea'), pl = pa.querySelector('.pl'), stage = pa.querySelector('.pv-stage');
+  let grat = null, fixed = Number(o.scale) || 0;
+  const bar = document.createElement('div'); bar.id = 'pvBar';
+  bar.innerHTML = `<div class="pv-t"><b>Pratinjau Cetak</b><span class="muted small">${esc(o.paper)} \u00B7 ${o.orient === 'landscape' ? 'Lanskap' : 'Potret'}</span></div>
+   <label class="pv-sc">Skala <select id="pvSc"><option value="0">Bebas (zoom manual)</option>${PV_SCALES.map(d => `<option value="${d}">1 : ${d.toLocaleString('id-ID')}</option>`).join('')}<option value="c">Kustom\u2026</option></select>
+    <input id="pvScC" type="number" min="100" step="100" placeholder="mis. 7500" style="display:none;width:110px"></label>
+   <span class="pv-z"><button type="button" class="btn sm" id="pvZo" title="Perkecil">\u2212</button><button type="button" class="btn sm" id="pvZi" title="Perbesar">\uFF0B</button><button type="button" class="btn sm" id="pvFit" title="Pusatkan ke data">\u2316 Pusatkan</button></span>
+   <span class="pv-now" id="pvNow"></span>
+   <span class="pv-a"><button type="button" class="btn" id="pvBack">Kembali</button><button type="button" class="btn primary" id="pvPrint">\u{1F5A8} Cetak / Simpan PDF</button></span>
+   <div class="pv-h muted small">Geser peta di dalam kertas untuk mengatur posisi. Bila skala dipilih, zoom dikunci agar skala cetak tetap.</div>`;
+  document.body.appendChild(bar);
+  const fit = () => {
+    const W = pl.offsetWidth, H = pl.offsetHeight, top = bar.offsetHeight, s = Math.min(1, (window.innerWidth - 24) / W, (window.innerHeight - top - 24) / H);
+    pa.style.top = top + 'px'; pl.style.transform = `scale(${s})`; pl.style.transformOrigin = 'top left';
+    stage.style.width = (W * s) + 'px'; stage.style.height = (H * s) + 'px';
+  };
+  const lockZoom = on => ['scrollWheelZoom', 'touchZoom', 'doubleClickZoom'].forEach(h => pm[h] && pm[h][on ? 'disable' : 'enable']());
+  const upd = () => {
+    const sz = pm.getSize(), den = pvDen(pm), mpp = den * 0.0254 / 96, mmPx = 96 / 25.4;
+    const target = niceDist(mpp * mmPx * 40), mmLen = target / (mpp * mmPx);
+    $('#pScale').innerHTML = `<div style="width:${mmLen.toFixed(1)}mm"><div class="bar">${'<i></i>'.repeat(4)}</div><div style="display:flex;justify-content:space-between"><span>0</span><span>${target >= 1000 ? (target / 1000) + ' km' : target + ' m'}</span></div></div>`;
+    const shown = fixed || pvRound(den);
+    $('#pRatio').textContent = 'Skala 1 : ' + shown.toLocaleString('id-ID') + ' (pada cetak 100%)';
+    $('#pvNow').textContent = 'Skala saat ini \u2248 1 : ' + pvRound(den).toLocaleString('id-ID');
+    if (grat) { pm.removeLayer(grat); grat = null; } if (o.grid) grat = drawGraticule(pm);
+    void sz;
+  };
+  const setFixed = d => {
+    fixed = Number(d) || 0; o.scale = fixed; const po = ls.get('printOpt', {}); po.scale = fixed; ls.set('printOpt', po);
+    lockZoom(!!fixed); if (fixed) pvSetScale(pm, fixed); else upd();
+  };
+  const sel = $('#pvSc'), cin = $('#pvScC');
+  if (fixed) { if (PV_SCALES.indexOf(fixed) > -1) sel.value = String(fixed); else { sel.value = 'c'; cin.style.display = ''; cin.value = fixed; } }
+  sel.onchange = () => { if (sel.value === 'c') { cin.style.display = ''; cin.focus(); if (Number(cin.value) >= 100) setFixed(cin.value); } else { cin.style.display = 'none'; setFixed(sel.value); } };
+  cin.onchange = () => { const n = Math.round(Number(cin.value)); if (n >= 100) setFixed(n); else toast('Isi skala minimal 1 : 100', 'warn'); };
+  $('#pvZi').onclick = () => { if (fixed) { sel.value = '0'; cin.style.display = 'none'; setFixed(0); } pm.setZoom(pm.getZoom() + 0.5, { animate: false }); };
+  $('#pvZo').onclick = () => { if (fixed) { sel.value = '0'; cin.style.display = 'none'; setFixed(0); } pm.setZoom(pm.getZoom() - 0.5, { animate: false }); };
+  $('#pvFit').onclick = () => { if (bounds && bounds.isValid()) { if (fixed) pm.setView(bounds.getCenter(), pm.getZoom(), { animate: false }); else pm.fitBounds(bounds, { padding: [8, 8], animate: false }); } };
+  let t = null; pm.on('moveend zoomend', () => { clearTimeout(t); t = setTimeout(upd, 120); });
+  const onRs = debounce(() => { fit(); pm.invalidateSize(); }, 150); window.addEventListener('resize', onRs);
+  const close = () => { window.removeEventListener('resize', onRs); try { pm.remove(); } catch (e) { } pa.innerHTML = ''; pa.style.display = ''; pa.style.top = ''; bar.remove(); document.body.classList.remove('pv', 'printing'); };
+  $('#pvBack').onclick = close;
+  $('#pvPrint').onclick = async () => {
+    toast('Menyiapkan ubin peta untuk dicetak\u2026');
+    await new Promise(res => { let done = false; const fin = () => { if (!done) { done = true; res(); } }; if (!tl.isLoading || !tl.isLoading()) setTimeout(fin, 400); tl.once('load', () => setTimeout(fin, 500)); setTimeout(fin, 6000); });
+    const after = () => { document.body.classList.remove('printing'); window.removeEventListener('afterprint', after); fit(); pm.invalidateSize(); };
+    window.addEventListener('afterprint', after); document.body.classList.add('printing'); window.print(); setTimeout(() => { if (document.body.classList.contains('printing')) after(); }, 60000);
+  };
+  fit(); pm.invalidateSize(); if (fixed) { lockZoom(true); pvSetScale(pm, fixed); } else upd();
 }
 
 /* ---------- Mulai aplikasi ---------- */
@@ -1740,7 +1851,7 @@ async function importBlocksGeo() {
   if (!polys.length) return toast('Tidak ada poligon di berkas ini', 'err');
   await loadRefs(['estates', 'divisions', 'blocks']);
   const keys = Object.keys(polys[0].properties || {}), sc = S.schema.blocks;
-  const T = [['code', 'Kode Blok *', 'attr'], ['estate_code', 'Estate *', 'ref:estates'], ['division_code', 'Afdeling *', 'ref:divisions'], ['planted_ha', 'Luas Tanam (ha) *', 'geom'], ['legal_ha', 'Luas Legal (ha)', 'geom'], ['planting_year', 'Tahun Tanam *', 'num'], ['crop_status', 'Status Tanaman *', 'sel:TBM,TM,TT,Non-Produktif'], ['variety', 'Varietas', 'text'], ['palms', 'Jumlah Pokok', 'num']];
+  const T = [['code', 'Kode Blok *', 'attr'], ['estate_code', 'Estate *', 'ref:estates'], ['division_code', 'Afdeling/Divisi *', 'ref:divisions'], ['planted_ha', 'Luas Tanam (ha) *', 'geom'], ['legal_ha', 'Luas Legal (ha)', 'geom'], ['planting_year', 'Tahun Tanam *', 'num'], ['crop_status', 'Status Tanaman *', 'sel:TBM,TM,TT,Non-Produktif'], ['variety', 'Varietas', 'text'], ['palms', 'Jumlah Pokok', 'num']];
   const guess = k => keys.find(x => GUESS[k] && GUESS[k].test(String(x).trim())) || '';
   const fixedInput = (k, ty) => ty.indexOf('ref:') === 0 ? `<select data-fix="${k}"><option value="">\u2014 nilai tetap \u2014</option>${(S.refs[ty.slice(4)] || []).map(o => `<option value="${esc(o.v)}">${esc(o.l)}</option>`).join('')}</select>` : ty.indexOf('sel:') === 0 ? `<select data-fix="${k}"><option value="">\u2014 nilai tetap \u2014</option>${ty.slice(4).split(',').map(o => `<option>${o}</option>`).join('')}</select>` : `<input data-fix="${k}" placeholder="nilai tetap">`;
   const b = document.createElement('div');
@@ -1748,7 +1859,7 @@ async function importBlocksGeo() {
    <div class="grid g2"><label>Sistem koordinat sumber<select id="biCrs">${UTM_OPTS.map(([k, l]) => `<option value="${k}">${esc(l)}</option>`).join('')}</select></label><label>Mode impor<select id="biMode"><option value="upsert">Tambah blok baru + perbarui blok yang sudah ada</option><option value="geom">Hanya perbarui GEOMETRI blok yang sudah ada</option><option value="new">Hanya tambah blok BARU (yang ada dilewati)</option></select></label></div>
    <label id="biP4w" class="hidden">Definisi proj4<input id="biP4" placeholder="+proj=utm +zone=48 +south +datum=WGS84 +units=m"></label>
    <div class="tbl-wrap" style="margin-top:8px"><table><thead><tr><th>Kolom Master Blok</th><th>Ambil dari atribut</th><th>atau nilai tetap</th></tr></thead><tbody>${T.map(([k, l, ty]) => `<tr><td>${esc(l)}</td><td><select data-map="${k}"><option value="">(tidak dipakai)</option>${ty === 'geom' ? `<option value="__geom" ${k === 'planted_ha' && !guess(k) ? 'selected' : ''}>Hitung dari geometri</option>` : ''}${keys.map(x => `<option ${guess(k) === x ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select></td><td>${k === 'code' ? '<span class="muted small">wajib dari atribut</span>' : fixedInput(k, ty)}</td></tr>`).join('')}</tbody></table></div>
-   <label class="chk"><input type="checkbox" id="biDiv" checked> Bila Afdeling kosong, cocokkan Afdeling/Estate dari kode blok yang sudah ada</label>
+   <label class="chk"><input type="checkbox" id="biDiv" checked> Bila Afdeling/Divisi kosong, cocokkan Afdeling/Estate dari kode blok yang sudah ada</label>
    <div class="toolbar" style="margin-top:8px"><button type="button" class="btn" id="biPrev">Pratinjau &amp; Validasi</button></div><div id="biOut"></div>`;
   const ft = document.createElement('div'); ft.innerHTML = '<button class="btn primary" id="biGo" disabled>Impor</button>';
   openModal('Impor Blok dari SHP / GeoJSON / KML', b, ft);
@@ -2576,7 +2687,7 @@ VIEWS.audRun = async (v, p) => {
    <div class="card"><div class="form-grid">
     <div><label class="req">Template checklist</label>${sel('aTpl', 'aud_templates', tplSel, '- pilih template -')}</div><div><label class="req">No. audit</label><input id="aNo" value="${esc(R0.audit_no || autoNo)}" ${ro || rec ? 'disabled' : ''}></div>
     <div><label class="req">Tanggal</label><input type="date" id="aDate" value="${esc(R0.audit_date || today())}" ${ro ? 'disabled' : ''}></div><div><label class="req">Estate</label>${sel('aEst', 'estates', R0.estate_code || p.estate_code || (S.boot.scope && S.boot.scope.length === 1 ? S.boot.scope[0] : ''))}</div>
-    <div><label>Afdeling</label>${sel('aDiv', 'divisions', R0.division_code || p.division_code)}</div><div><label>Blok / lokasi</label>${sel('aBlk', 'blocks', R0.block_code || p.block_code)}</div>
+    <div><label>Afdeling/Divisi</label>${sel('aDiv', 'divisions', R0.division_code || p.division_code)}</div><div><label>Blok / lokasi</label>${sel('aBlk', 'blocks', R0.block_code || p.block_code)}</div>
     <div><label>Objek (No. SPK / gudang / dokumen)</label><input id="aTgt" value="${esc(R0.target_ref || p.target_ref || '')}" ${ro ? 'disabled' : ''}></div><div><label class="req">Auditor</label><input id="aAud" value="${esc(R0.auditor || S.boot.user.name)}" ${ro ? 'disabled' : ''}></div>
     <div><label>Auditee / PIC unit</label><input id="aAue" value="${esc(R0.auditee || '')}" ${ro ? 'disabled' : ''}></div><div><label>Akun PIC tindak lanjut (username)</label><input id="aPic" value="${esc(R0.pic_user || '')}" ${ro ? 'disabled' : ''} placeholder="menerima notifikasi temuan"></div>
     <div class="full"><button class="btn sm" id="aGps" ${ro ? 'disabled' : ''}>\u{1F4CD} Ambil lokasi GPS</button> <span class="muted small" id="aGpsT">${esc(A.gps ? 'GPS: ' + A.gps : '')}</span></div></div></div>
@@ -2669,6 +2780,195 @@ window.formExtra = (mod, rec, form, foot, isNew) => {
   }
 };
 window.__posFiles = window.__posFiles || {}; window.__posFiles.OpsUI = 'AKHIR-BERKAS OpsUI.html';
+</script>
+
+  <script>
+/* PALM OS ENTERPRISE \u2014 Iklim.html: rekap curah hujan (tahunan, 5 & 10 tahunan, bulanan), grafik batang, ekspor Excel/CSV,
+   serta prakiraan cuaca 16 hari & prakiraan musiman online (Open-Meteo) untuk lokasi filter Perusahaan/Region/Estate/Afdeling-Divisi. */
+const MON_ID = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+const OM_FC = 'https:\/\/api.open-meteo.com/v1/forecast', OM_SEA = 'https:\/\/seasonal-api.open-meteo.com/v1/seasonal';
+
+/* ---------- Grafik batang dengan label nilai (SVG, tanpa library) ---------- */
+function barChart(data, o) {
+  o = Object.assign({ key: 'v', lab: 'l', unit: '', h: 230, dec: 0 }, o || {});
+  const rows = data.filter(d => d[o.key] != null);
+  if (!rows.length) return emptyBox(o.empty || 'Belum ada data', '\u{1F327}\uFE0F');
+  const W = 700, H = o.h, pl = 46, pr = 10, pt = 26, pb = 40, mx = Math.max(...rows.map(d => d[o.key]), o.ref || 0, 1) * 1.1, n = data.length, bw = (W - pl - pr) / n, y = v => H - pb - (v / mx) * (H - pt - pb);
+  const step = mx > 2000 ? 500 : mx > 800 ? 200 : mx > 300 ? 100 : mx > 100 ? 50 : mx > 40 ? 10 : 5;
+  let ticks = ''; for (let t = 0; t <= mx; t += step) ticks += `<line x1="${pl}" x2="${W - pr}" y1="${y(t)}" y2="${y(t)}" stroke="currentColor" opacity=".08"/><text x="${pl - 6}" y="${y(t) + 4}" text-anchor="end">${fmt(t)}</text>`;
+  const every = Math.ceil(n / 16), showVal = n <= 24;
+  const bars = data.map((d, i) => {
+    const v = d[o.key], x = pl + i * bw, cx = x + bw / 2, lbl = (i % every === 0) ? `<text x="${cx}" y="${H - pb + 15}" text-anchor="middle">${esc(d[o.lab])}</text>` : '';
+    if (v == null) return lbl;
+    const yy = y(v), cls = d.cls ? ' ' + d.cls : '';
+    return `<rect class="bar${cls}" x="${x + bw * .14}" y="${yy}" width="${Math.max(1, bw * .72)}" height="${H - pb - yy}" rx="3"><title>${esc(d[o.lab])}: ${fmt(v, o.dec)} ${esc(o.unit)}</title></rect>` +
+      (showVal ? `<text class="bv" x="${cx}" y="${yy - 5}" text-anchor="middle">${fmt(v, o.dec)}</text>` : '') + (d.sub ? `<text class="bs" x="${cx}" y="${H - pb + 28}" text-anchor="middle">${esc(d.sub)}</text>` : '') + lbl;
+  }).join('');
+  const ref = o.ref ? `<line x1="${pl}" x2="${W - pr}" y1="${y(o.ref)}" y2="${y(o.ref)}" class="refl"/><line x1="${W - pr - 150}" x2="${W - pr - 128}" y1="8" y2="8" class="refl"/><text class="reft" x="${W - pr - 124}" y="12">${esc(o.refLabel || '')} ${fmt(o.ref, o.dec)}</text>` : '';
+  return `<svg class="chart rchart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(o.title || 'Grafik')}">${ticks}${bars}${ref}<text x="4" y="12" class="bu">${esc(o.unit)}</text></svg>`;
+}
+
+/* ---------- Ekspor Excel (.xlsx asli, beberapa sheet) tanpa library ---------- */
+const CRC_T = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+function crc32(b) { let c = 0xFFFFFFFF; for (let i = 0; i < b.length; i++) c = CRC_T[(c ^ b[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+function zipStore(files) {
+  const enc = new TextEncoder(), parts = [], cen = []; let off = 0;
+  const u16 = v => [v & 255, (v >>> 8) & 255], u32 = v => [v & 255, (v >>> 8) & 255, (v >>> 16) & 255, (v >>> 24) & 255];
+  files.forEach(f => {
+    const name = enc.encode(f.name), data = typeof f.data === 'string' ? enc.encode(f.data) : f.data, crc = crc32(data);
+    const head = [0x50, 0x4B, 3, 4, ...u16(20), ...u16(0x0800), ...u16(0), ...u16(0), ...u16(0x21), ...u32(crc), ...u32(data.length), ...u32(data.length), ...u16(name.length), ...u16(0)];
+    parts.push(new Uint8Array(head), name, data);
+    cen.push(new Uint8Array([0x50, 0x4B, 1, 2, ...u16(20), ...u16(20), ...u16(0x0800), ...u16(0), ...u16(0), ...u16(0x21), ...u32(crc), ...u32(data.length), ...u32(data.length), ...u16(name.length), ...u16(0), ...u16(0), ...u16(0), ...u16(0), ...u32(0), ...u32(off)]), name);
+    off += head.length + name.length + data.length;
+  });
+  const cl = cen.reduce((s, x) => s + x.length, 0);
+  const end = new Uint8Array([0x50, 0x4B, 5, 6, ...u16(0), ...u16(0), ...u16(files.length), ...u16(files.length), ...u32(cl), ...u32(off), ...u16(0)]);
+  return new Blob([...parts, ...cen, end], { type: 'application/zip' });
+}
+const XH = '<' + '?xml version="1.0" encoding="UTF-8" standalone="yes"?' + '>';
+function xlsxBlob(sheets) {
+  const NS = 'http:\/\/schemas.openxmlformats.org/', x = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '');
+  const col = i => { let s = ''; i++; while (i) { const m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = Math.floor((i - 1) / 26); } return s; };
+  const sh = sheets.map((s, si) => {
+    const w = (s.rows[0] || []).map((_, c) => Math.min(40, Math.max(8, ...s.rows.map(r => String(r[c] == null ? '' : r[c]).length + 2))));
+    const body = s.rows.map((r, ri) => `<row r="${ri + 1}">${r.map((v, ci) => { const ref = col(ci) + (ri + 1), st = ri === 0 ? ' s="1"' : '';
+      if (v == null || v === '') return `<c r="${ref}"${st}/>`;
+      if (typeof v === 'number' && isFinite(v)) return `<c r="${ref}"${st}><v>${v}</v></c>`;
+      return `<c r="${ref}" t="inlineStr"${st}><is><t xml:space="preserve">${x(v)}</t></is></c>`; }).join('')}</row>`).join('');
+    return { name: `xl/worksheets/sheet${si + 1}.xml`, data: `${XH}<worksheet xmlns="${NS}spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>${w.map((v, i) => `<col min="${i + 1}" max="${i + 1}" width="${v}" customWidth="1"/>`).join('')}</cols><sheetData>${body}</sheetData></worksheet>` };
+  });
+  const files = [
+    { name: '[Content_Types].xml', data: `${XH}<Types xmlns="${NS}package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>${sheets.map((s, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('')}</Types>` },
+    { name: '_rels/.rels', data: `${XH}<Relationships xmlns="${NS}package/2006/relationships"><Relationship Id="rId1" Type="${NS}officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>` },
+    { name: 'xl/workbook.xml', data: `${XH}<workbook xmlns="${NS}spreadsheetml/2006/main" xmlns:r="${NS}officeDocument/2006/relationships"><sheets>${sheets.map((s, i) => `<sheet name="${x(String(s.name).replace(/[\\\/?*\[\]:]/g, ' ').slice(0, 31))}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('')}</sheets></workbook>` },
+    { name: 'xl/_rels/workbook.xml.rels', data: `${XH}<Relationships xmlns="${NS}package/2006/relationships">${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="${NS}officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join('')}<Relationship Id="rId${sheets.length + 1}" Type="${NS}officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>` },
+    { name: 'xl/styles.xml', data: `${XH}<styleSheet xmlns="${NS}spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF0F6B4B"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>` }
+  ].concat(sh);
+  return zipStore(files);
+}
+function downloadBlob(name, blob) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 800); }
+
+/* ---------- Prakiraan online (Open-Meteo, data CC BY 4.0) ---------- */
+function bmkgCat(mm) { return mm == null ? '' : mm < 0.5 ? 'Berawan/cerah' : mm < 20 ? 'Hujan ringan' : mm < 50 ? 'Hujan sedang' : mm < 100 ? 'Hujan lebat' : mm < 150 ? 'Hujan sangat lebat' : 'Hujan ekstrem'; }
+async function omGet(url, key, ttlMin) {
+  const c = ls.get('om:' + key, null); if (c && c.t > Date.now() - ttlMin * 60000) return c.d;
+  const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 20000);
+  try { const r = await fetch(url, { signal: ctl.signal }); if (!r.ok) throw new Error('HTTP ' + r.status); const d = await r.json(); try { ls.set('om:' + key, { t: Date.now(), d }); } catch (e) { } return d; }
+  finally { clearTimeout(to); }
+}
+/* nilai rata-rata antar-anggota ensemble bila API mengirim kolom *_member01.. */
+function omSeries(daily, base) {
+  const keys = Object.keys(daily || {}).filter(k => k === base || k.indexOf(base + '_member') === 0); if (!keys.length) return null;
+  return (daily.time || []).map((_, i) => { const v = keys.map(k => daily[k][i]).filter(x => x != null && isFinite(x)); return v.length ? v.reduce((s, x) => s + x, 0) / v.length : null; });
+}
+async function rainForecast(loc, hist) {
+  const fc = $('#hFc'), se = $('#hSea'); if (!fc) return;
+  if (!loc) {
+    const msg = `<p class="muted">Lokasi kebun belum diketahui. Isi <b>Lintang/Bujur</b> pada master <a href="#" data-act="go" data-v="mod" data-m="estates">Estate</a> atau <a href="#" data-act="go" data-v="mod" data-m="divisions">Afdeling/Divisi</a>, atau impor batas blok, agar prakiraan dapat ditampilkan.</p>`;
+    fc.innerHTML = '<div class="card-h"><h3>Prakiraan Cuaca 16 Hari</h3></div>' + msg; se.innerHTML = '<div class="card-h"><h3>Prakiraan Iklim 6 Bulan</h3></div>' + msg; return;
+  }
+  const ll = `latitude=${loc.lat}&longitude=${loc.lon}`, key = loc.lat + ',' + loc.lon, where = `<p class="muted small">\u{1F4CD} ${esc(loc.label)} \u00B7 ${fmt(loc.lat, 4)}, ${fmt(loc.lon, 4)} (${esc(loc.src)})</p>`;
+  fc.innerHTML = '<div class="card-h"><h3>Prakiraan Cuaca 16 Hari</h3><span class="badge">online</span></div>' + where + skeleton();
+  se.innerHTML = '<div class="card-h"><h3>Prakiraan Iklim 6 Bulan</h3><span class="badge">online</span></div>' + where + skeleton();
+  try {
+    const d = await omGet(`${OM_FC}?${ll}&daily=precipitation_sum,precipitation_probability_max,temperature_2m_max,temperature_2m_min&timezone=Asia%2FJakarta&forecast_days=16`, 'fc:' + key, 180), dl = d.daily || {};
+    const days = (dl.time || []).map((t, i) => ({ t, mm: dl.precipitation_sum[i], p: (dl.precipitation_probability_max || [])[i], tx: (dl.temperature_2m_max || [])[i], tn: (dl.temperature_2m_min || [])[i] }));
+    const s7 = days.slice(0, 7).reduce((s, x) => s + (x.mm || 0), 0), s16 = days.reduce((s, x) => s + (x.mm || 0), 0), hh = days.filter(x => x.mm >= 0.5).length, heavy = days.filter(x => x.mm >= 50);
+    let dry = 0, run = 0; days.forEach(x => { run = x.mm < 1 ? run + 1 : 0; dry = Math.max(dry, run); });
+    const tips = [];
+    if (heavy.length) tips.push(`\u26A0\uFE0F ${heavy.length} hari diprakirakan hujan lebat (\u2265 50 mm): pertimbangkan menunda pemupukan, siapkan drainase, dan antisipasi restan karena jalan produksi licin.`);
+    if (dry >= 7) tips.push(`\u{1F525} ${dry} hari berturut-turut diprakirakan hampir tanpa hujan: waspada kebakaran lahan & defisit air, jadwalkan pemupukan setelah hujan turun kembali.`);
+    if (!tips.length) tips.push('\u2705 Tidak ada hujan lebat atau periode kering panjang yang diprakirakan pada 16 hari ke depan.');
+    fc.innerHTML = '<div class="card-h"><h3>Prakiraan Cuaca 16 Hari</h3><span class="badge">online</span></div>' + where +
+      `<div class="kpis kpis-s"><div class="kpi info"><div class="l">7 hari</div><div class="v">${fmt(s7, 0)} mm</div></div><div class="kpi info"><div class="l">16 hari</div><div class="v">${fmt(s16, 0)} mm</div></div><div class="kpi"><div class="l">Hari hujan</div><div class="v">${hh}</div></div></div>` +
+      '<div class="rchart-wrap">' + barChart(days.map(x => ({ l: x.t.slice(8, 10) + '/' + x.t.slice(5, 7), v: x.mm == null ? null : Math.round(x.mm * 10) / 10, sub: x.p != null ? x.p + '%' : '', cls: x.mm >= 50 ? 'hv' : x.mm >= 20 ? 'md' : '' })), { unit: 'mm/hari', dec: 1, title: 'Prakiraan hujan harian', h: 240 }) + '</div>' +
+      `<div class="tbl-wrap fc-t"><table><thead><tr><th>Tanggal</th><th class="num">Hujan (mm)</th><th class="num">Peluang</th><th>Kategori</th><th class="num">Suhu (\u00B0C)</th></tr></thead><tbody>${days.map(x => `<tr><td>${esc(new Date(x.t + 'T00:00:00').toLocaleDateString('id-ID', { weekday: 'short', day: '2-digit', month: 'short' }))}</td><td class="num">${fmt(x.mm, 1)}</td><td class="num">${x.p == null ? '-' : x.p + '%'}</td><td>${esc(bmkgCat(x.mm))}</td><td class="num">${fmt(x.tn, 0)}\u2013${fmt(x.tx, 0)}</td></tr>`).join('')}</tbody></table></div>` +
+      `<div class="fc-tips">${tips.map(t => `<p>${esc(t)}</p>`).join('')}</div><p class="muted small">Sumber: Open-Meteo (model cuaca numerik), data CC BY 4.0. Kategori intensitas mengikuti klasifikasi BMKG. Prakiraan bersifat informasi tambahan; keputusan operasional tetap mengacu SOP kebun dan pengamatan lapangan.</p>`;
+  } catch (e) { fc.innerHTML = '<div class="card-h"><h3>Prakiraan Cuaca 16 Hari</h3></div>' + where + `<div class="errbox">Prakiraan online tidak dapat dimuat (${esc(e.message)}). Periksa koneksi internet lalu muat ulang.</div>`; }
+  try {
+    const d = await omGet(`${OM_SEA}?${ll}&daily=precipitation_sum&timezone=Asia%2FJakarta`, 'sea:' + key, 720), dl = d.daily || {}, pr = omSeries(dl, 'precipitation_sum');
+    if (!pr) throw new Error('data musiman kosong');
+    const mon = {}; (dl.time || []).forEach((t, i) => { if (pr[i] == null) return; const k = t.slice(0, 7); (mon[k] = mon[k] || { s: 0, n: 0, days: 0 }); mon[k].s += pr[i]; mon[k].n++; });
+    const now = today().slice(0, 7), ks = Object.keys(mon).sort().filter(k => k >= now).slice(0, 7);
+    const avgM = m => { const v = (hist || []).map(y => y.mon[m]).filter(x => x != null); return v.length ? v.reduce((s, x) => s + x, 0) / v.length : null; };
+    const rows = ks.map(k => { const o = mon[k], dim = new Date(Number(k.slice(0, 4)), Number(k.slice(5, 7)), 0).getDate(), est = o.s / o.n * dim, m = Number(k.slice(5, 7)) - 1, av = avgM(m);
+      return { k, m, est: Math.round(est), part: o.n < dim, av: av == null ? null : Math.round(av), dev: av ? Math.round((est - av) / av * 100) : null }; });
+    const chart = barChart(rows.map(r => ({ l: MON_ID[r.m] + ' ' + r.k.slice(2, 4), v: r.est, sub: r.av != null ? 'rata2 ' + fmt(r.av) : '', cls: r.est < 60 ? 'dry' : r.est > 100 ? '' : 'md' })), { unit: 'mm/bulan', title: 'Prakiraan hujan bulanan', ref: 100, refLabel: 'bulan basah >', h: 240 });
+    se.innerHTML = '<div class="card-h"><h3>Prakiraan Iklim 6 Bulan</h3><span class="badge">online</span></div>' + where + '<div class="rchart-wrap">' + chart + '</div>' +
+      `<div class="tbl-wrap"><table><thead><tr><th>Bulan</th><th class="num">Prakiraan (mm)</th><th class="num">Rata-rata kebun (mm)</th><th class="num">Selisih</th><th>Sifat</th></tr></thead><tbody>${rows.map(r => `<tr><td>${MON_ID[r.m]} ${r.k.slice(0, 4)}${r.part ? ' *' : ''}</td><td class="num">${fmt(r.est)}</td><td class="num">${r.av == null ? '-' : fmt(r.av)}</td><td class="num">${r.dev == null ? '-' : (r.dev > 0 ? '+' : '') + r.dev + '%'}</td><td>${r.est < 60 ? 'Bulan kering' : r.est > 100 ? 'Bulan basah' : 'Bulan lembap'}</td></tr>`).join('')}</tbody></table></div>
+      <p class="muted small">Prakiraan musiman ECMWF lewat Open-Meteo (rata-rata ensemble, dijumlah per bulan; * = bulan belum penuh, dihitung proporsional). "Rata-rata kebun" dari data penakar hujan Anda. Gunakan sebagai gambaran kecenderungan, bukan angka pasti.</p>`;
+  } catch (e) { se.innerHTML = '<div class="card-h"><h3>Prakiraan Iklim 6 Bulan</h3></div>' + where + `<p class="muted">Prakiraan musiman belum tersedia untuk lokasi ini (${esc(e.message)}).</p>`; }
+}
+
+/* ---------- Halaman Curah Hujan & Iklim ---------- */
+VIEWS.rain = async (v) => {
+  crumbs('Agronomi', 'Curah Hujan & Iklim'); await fltRefs();
+  const canE = can('agro', 'E');
+  v.innerHTML = `<div class="page-h"><div><h2>Curah Hujan & Iklim</h2><p>Rekap data penakar hujan kebun per tahun, 5 tahun & 10 tahun, plus prakiraan cuaca online untuk lokasi terpilih</p></div>
+    <div class="toolbar">${canE ? '<button class="btn primary" data-act="go" data-v="mod" data-m="rainfall">\uFF0B Input Curah Hujan</button>' : '<button class="btn" data-act="go" data-v="mod" data-m="rainfall">Data Curah Hujan</button>'}</div></div>
+    ${fltBar('fltH')}<div id="hKpi">${skeleton()}</div>
+    <div class="card" id="hRek"></div>
+    <div class="grid g2" style="margin-top:14px"><div class="card" id="hFc"></div><div class="card" id="hSea"></div></div>
+    <div class="card" id="hEst" style="margin-top:14px"></div>`;
+  let D = null;
+  const tab = () => ls.get('rainTab', 'y');
+  const tabs = [['y', 'Per Tahun'], ['p5', 'Per 5 Tahun'], ['p10', 'Per 10 Tahun'], ['m', 'Bulanan']];
+  const tables = d => {
+    const Y = d.years, yr = Number(ls.get('rainYear', 0)) || (Y.length ? Y[Y.length - 1].y : new Date().getFullYear());
+    return {
+      y: { cols: ['Tahun', 'Curah hujan (mm)', 'Hari hujan', 'Maks harian (mm)', 'Bulan kering (<60)', 'Bulan basah (>100)', 'Bulan berdata', 'Jumlah estate'], rows: Y.map(o => [o.y, o.mm, o.hh, o.max, o.bk, o.bb, o.months, o.estates]),
+        chart: barChart(Y.map(o => ({ l: String(o.y), v: o.mm, cls: o.complete ? '' : 'part', sub: o.hh + ' HH' })), { unit: 'mm/tahun', ref: d.avg.mm, refLabel: 'rata-rata', title: 'Curah hujan tahunan', empty: 'Belum ada data curah hujan' }) },
+      p5: { cols: ['Periode 5 tahun', 'Tahun berdata', 'Rata-rata (mm/tahun)', 'Total (mm)', 'Rata-rata hari hujan', 'Rata-rata bulan kering', 'Rata-rata bulan basah', 'Maks harian (mm)'], rows: d.p5.map(o => [o.label, o.n_years, o.mm_avg, o.mm_total, o.hh_avg, o.bk_avg, o.bb_avg, o.max]),
+        chart: barChart(d.p5.map(o => ({ l: o.label, v: o.mm_avg, sub: o.n_years + ' th', cls: o.n_years < 5 ? 'part' : '' })), { unit: 'mm/tahun (rata-rata)', title: 'Curah hujan rata-rata per 5 tahun' }) },
+      p10: { cols: ['Periode 10 tahun', 'Tahun berdata', 'Rata-rata (mm/tahun)', 'Total (mm)', 'Rata-rata hari hujan', 'Rata-rata bulan kering', 'Rata-rata bulan basah', 'Maks harian (mm)'], rows: d.p10.map(o => [o.label, o.n_years, o.mm_avg, o.mm_total, o.hh_avg, o.bk_avg, o.bb_avg, o.max]),
+        chart: d.p10.length ? barChart(d.p10.map(o => ({ l: o.label, v: o.mm_avg, sub: o.n_years + ' th', cls: o.n_years < 10 ? 'part' : '' })), { unit: 'mm/tahun (rata-rata)', title: 'Curah hujan rata-rata per 10 tahun' }) :
+          emptyBox(`Rekap 10 tahunan muncul setelah data mencakup lebih dari 10 tahun (saat ini ${d.span.n || 0} tahun).`, '\u{1F4C6}') },
+      m: { cols: ['Tahun'].concat(MON_ID).concat(['Total']), rows: Y.map(o => [o.y].concat(o.mon.map(x => x == null ? '' : x)).concat([o.mm])), year: yr,
+        chart: (() => { const o = Y.find(z => z.y === yr); const av = m => { const v = Y.map(z => z.mon[m]).filter(x => x != null); return v.length ? v.reduce((s, x) => s + x, 0) / v.length : null; };
+          return barChart(MON_ID.map((l, m) => ({ l, v: o ? o.mon[m] : null, cls: o && o.mon[m] != null && o.mon[m] < 60 ? 'dry' : '', sub: av(m) != null ? 'rt ' + fmt(av(m)) : '' })), { unit: 'mm/bulan', title: 'Curah hujan bulanan ' + yr, ref: 100, refLabel: 'bulan basah >', empty: 'Belum ada data tahun ' + yr }); })() }
+    };
+  };
+  const drawRek = () => {
+    const t = tab(), T = tables(D)[t], Y = D.years;
+    $('#hRek').innerHTML = `<div class="card-h"><h3>Rekap Curah Hujan</h3><div class="toolbar"><button class="btn sm" id="hCsv">\u2B07 CSV</button><button class="btn sm acc" id="hXls">\u2B07 Excel (.xlsx)</button></div></div>
+      <div class="seg" role="tablist">${tabs.map(([k, l]) => `<button type="button" role="tab" class="${k === t ? 'on' : ''}" data-tb="${k}">${l}</button>`).join('')}</div>
+      ${t === 'm' && Y.length ? `<label class="small" style="display:inline-flex;gap:8px;align-items:center;margin:8px 0">Tahun grafik <select id="hYr">${Y.map(o => `<option ${o.y === T.year ? 'selected' : ''}>${o.y}</option>`).join('')}</select></label>` : ''}
+      <div class="rchart-wrap">${T.chart}</div>
+      ${T.rows.length ? `<div class="tbl-wrap"><table><thead><tr>${T.cols.map((c, i) => `<th class="${i ? 'num' : ''}">${esc(c)}</th>`).join('')}</tr></thead><tbody>${T.rows.map(r => `<tr>${r.map((c, i) => `<td class="${i ? 'num' : ''}">${typeof c === 'number' && i ? fmt(c, Math.round(c) !== c ? 1 : 0) : esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>` : ''}
+      <p class="muted small">Hujan harian estate = rata-rata pos penakar yang melapor pada hari itu; angka region/perusahaan = rata-rata antar-estate. Batang pucat = data tahun/periode belum lengkap. Bulan kering &lt; 60 mm, bulan basah &gt; 100 mm (Schmidt-Ferguson).${D.note ? ' ' + esc(D.note) : ''}</p>`;
+    $$('#hRek [data-tb]').forEach(b => b.onclick = () => { ls.set('rainTab', b.dataset.tb); drawRek(); });
+    if ($('#hYr')) $('#hYr').onchange = e => { ls.set('rainYear', e.target.value); drawRek(); };
+    const fname = 'curah_hujan_' + fltText().replace(/[^A-Za-z0-9]+/g, '_') + '_' + today();
+    $('#hCsv').onclick = () => download(fname + '_' + t + '.csv', toCSV(T.cols.map((l, i) => ({ k: i, l })), T.rows.map(r => Object.assign({}, r))));
+    $('#hXls').onclick = () => {
+      const all = tables(D), est = D.by_estate, ys = Y.map(o => o.y);
+      const info = [['Keterangan', 'Nilai'], ['Lokasi filter', fltText()], ['Periode data', D.span.from ? D.span.from + ' - ' + D.span.to : '-'], ['Jumlah catatan', D.records], ['Rata-rata tahunan (mm)', D.avg.mm], ['Rata-rata hari hujan', D.avg.hh],
+        ['Rata-rata bulan kering', D.avg.bk], ['Rata-rata bulan basah', D.avg.bb], ['Nilai Q Schmidt-Ferguson', D.avg.q == null ? '-' : D.avg.q], ['Tipe iklim', D.avg.sf || '-'], ['Dibuat', new Date().toLocaleString('id-ID')], ['Sumber', 'PALM OS Enterprise v' + S.boot.app.VERSION]];
+      const sheets = [{ name: 'Ringkasan', rows: info }, { name: 'Per Tahun', rows: [all.y.cols].concat(all.y.rows) }, { name: 'Per 5 Tahun', rows: [all.p5.cols].concat(all.p5.rows) },
+        { name: 'Per 10 Tahun', rows: all.p10.rows.length ? [all.p10.cols].concat(all.p10.rows) : [['Keterangan'], ['Rekap 10 tahunan tersedia setelah data lebih dari 10 tahun (saat ini ' + (D.span.n || 0) + ' tahun)']] },
+        { name: 'Bulanan', rows: [all.m.cols].concat(all.m.rows) }, { name: 'Per Estate', rows: [['Estate', 'Nama'].concat(ys.map(String))].concat(est.map(e => [e.estate, e.name].concat(ys.map(y => e.years[y] == null ? '' : e.years[y])))) }];
+      downloadBlob(fname + '.xlsx', xlsxBlob(sheets)); toast('File Excel dibuat');
+    };
+  };
+  const load = async () => {
+    $('#hKpi').innerHTML = skeleton();
+    try {
+      D = await rpc('rain', fltGet(), { timeout: 90000 });
+      const a = D.avg, Y = D.years;
+      $('#hKpi').innerHTML = `<div class="kpis"><div class="kpi info"><div class="l">Rata-rata curah hujan</div><div class="v">${fmt(a.mm)} mm/th</div><div class="s">${a.years_used} tahun ${Y.some(o => o.complete) ? 'lengkap' : 'berdata'}</div></div>
+        <div class="kpi"><div class="l">Rata-rata hari hujan</div><div class="v">${fmt(a.hh)} hari/th</div><div class="s">hari dengan hujan &gt; 0 mm</div></div>
+        <div class="kpi ${a.bk >= 3 ? 'warn' : ''}"><div class="l">Bulan kering / basah</div><div class="v">${fmt(a.bk, 1)} / ${fmt(a.bb, 1)}</div><div class="s">rata-rata per tahun</div></div>
+        <div class="kpi acc"><div class="l">Tipe iklim Schmidt-Ferguson</div><div class="v">${esc(a.sf || '-')}</div><div class="s">${a.q == null ? 'butuh data bulan basah' : 'Q = ' + fmt(a.q, 3)}</div></div>
+        <div class="kpi"><div class="l">Cakupan data</div><div class="v">${D.span.from ? D.span.from + '\u2013' + D.span.to : '-'}</div><div class="s">${fmt(D.records)} catatan \u00B7 ${esc(fltText())}</div></div></div>`;
+      drawRek();
+      $('#hEst').innerHTML = D.by_estate.length > 1 ? `<div class="card-h"><h3>Curah Hujan Tahunan per Estate (mm)</h3></div><div class="tbl-wrap"><table><thead><tr><th>Estate</th>${Y.map(o => `<th class="num">${o.y}</th>`).join('')}</tr></thead><tbody>${D.by_estate.map(e => `<tr><td>${esc(e.estate + ' \u2014 ' + e.name)}</td>${Y.map(o => `<td class="num">${e.years[o.y] == null ? '-' : fmt(e.years[o.y])}</td>`).join('')}</tr>`).join('')}</tbody></table></div>` : '';
+      $('#hEst').style.display = D.by_estate.length > 1 ? '' : 'none';
+      rainForecast(D.loc, D.years);
+    } catch (e) { $('#hKpi').innerHTML = `<div class="errbox">${esc(e.message)}</div>`; }
+  };
+  fltBind('fltH', load); load();
+};
+window.__posFiles = window.__posFiles || {}; window.__posFiles.Iklim = 'AKHIR-BERKAS Iklim.html';
 </script>
 
 </body>

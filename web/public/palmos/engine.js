@@ -1,4 +1,4 @@
-/* PALM OS 1.3.4 — kode server (.gs) dijalankan di browser. Dibangun otomatis; jangan diedit. */
+/* PALM OS 1.4.0 — kode server (.gs) dijalankan di browser. Dibangun otomatis; jangan diedit. */
 
 /* ===== Schema.gs ===== */
 /**
@@ -12,8 +12,8 @@ var APP = {
   NAME: 'PALM OS Enterprise',
   FULL: 'Integrated Oil Palm Plantation Management System',
   TAGLINE: 'One Company. One Data. One Integrated Plantation Ecosystem.',
-  VERSION: '1.3.4',
-  BUILD: '2026-11-27',
+  VERSION: '1.4.0',
+  BUILD: '2026-12-02',
   TZ: 'Asia/Jakarta',
   CHUNK: 45000,            // batas aman < 50.000 karakter per sel
   CELL_LIMIT: 10000000,    // batas 10 juta sel per spreadsheet
@@ -40,12 +40,12 @@ var MODULES = {
   // ORGANISASI
   companies: { g: 'org', t: 'Perusahaan', f: ['code|text|Kode|r,u', 'name|text|Nama Perusahaan|r', 'npwp|text|NPWP|h', 'address|textarea|Alamat|h'] },
   regions: { g: 'org', t: 'Region', f: ['code|text|Kode Region|r,u', 'name|text|Nama Region|r', 'company_code|ref:companies|Perusahaan|r', 'manager|text|Regional Manager'] },
-  estates: { g: 'org', t: 'Estate / Kebun', sc: 'code', f: ['code|text|Kode Estate|r,u', 'name|text|Nama Estate|r', 'region_code|ref:regions|Region|r', 'hgu_ha|number|Luas HGU (ha)', 'managed_ha|number|Luas Dikelola (ha)', 'manager|text|Estate Manager', 'mill_code|ref:mills|PKS Tujuan'] },
-  divisions: { g: 'org', t: 'Afdeling', f: ['code|text|Kode Afdeling|r,u', 'name|text|Nama Afdeling|r', 'estate_code|ref:estates|Estate|r', 'assistant|text|Asisten Afdeling'] },
+  estates: { g: 'org', t: 'Estate / Kebun', sc: 'code', f: ['code|text|Kode Estate|r,u', 'name|text|Nama Estate|r', 'region_code|ref:regions|Region|r', 'hgu_ha|number|Luas HGU (ha)', 'managed_ha|number|Luas Dikelola (ha)', 'manager|text|Estate Manager', 'mill_code|ref:mills|PKS Tujuan', 'lat|number|Lintang / Latitude (desimal, mis. -0.512)|h', 'lon|number|Bujur / Longitude (desimal, mis. 101.447)|h'] },
+  divisions: { g: 'org', t: 'Afdeling/Divisi', f: ['code|text|Kode Afdeling/Divisi|r,u', 'name|text|Nama Afdeling/Divisi|r', 'estate_code|ref:estates|Estate|r', 'assistant|text|Asisten Afdeling/Divisi', 'lat|number|Lintang / Latitude (desimal)|h', 'lon|number|Bujur / Longitude (desimal)|h'] },
   mills: { g: 'org', t: 'PKS / Mill', f: ['code|text|Kode PKS|r,u', 'name|text|Nama PKS|r', 'company_code|ref:companies|Perusahaan', 'capacity_tph|number|Kapasitas (ton/jam)'] },
 
   // PLANTATION
-  blocks: { g: 'plant', t: 'Master Blok', f: ['code|text|Kode Blok|r,u', 'estate_code|ref:estates|Estate|r', 'division_code|ref:divisions|Afdeling|r', 'legal_ha|number|Luas Legal (ha)', 'planted_ha|number|Luas Tanam (ha)|r', 'planting_year|number|Tahun Tanam|r', 'variety|text|Varietas', 'palms|number|Jumlah Pokok', 'sph|number|SPH|ro', 'crop_status|sel:TBM,TM,TT,Non-Produktif|Status Tanaman|r', 'soil|text|Jenis Tanah|h', 'topography|sel:Datar,Bergelombang,Berbukit,Rendahan|Topografi|h', 'geom|geo|Geometri Blok (GeoJSON)|h'] },
+  blocks: { g: 'plant', t: 'Master Blok', f: ['code|text|Kode Blok|r,u', 'estate_code|ref:estates|Estate|r', 'division_code|ref:divisions|Afdeling/Divisi|r', 'legal_ha|number|Luas Legal (ha)', 'planted_ha|number|Luas Tanam (ha)|r', 'planting_year|number|Tahun Tanam|r', 'variety|text|Varietas', 'palms|number|Jumlah Pokok', 'sph|number|SPH|ro', 'crop_status|sel:TBM,TM,TT,Non-Produktif|Status Tanaman|r', 'soil|text|Jenis Tanah|h', 'topography|sel:Datar,Bergelombang,Berbukit,Rendahan|Topografi|h', 'geom|geo|Geometri Blok (GeoJSON)|h'] },
   census: { g: 'plant', t: 'Sensus Pokok', wf: 1, f: ['census_date|date|Tanggal|r', 'estate_code|ref:estates|Estate|r', 'block_code|ref:blocks|Blok|r', 'productive|number|Pokok Produktif|r', 'unproductive|number|Pokok Non-Produktif', 'dead|number|Pokok Mati', 'supply|number|Sisipan', 'surveyor|text|Petugas', 'notes|textarea|Catatan|h'] },
   replanting: { g: 'plant', t: 'Rencana Replanting', wf: 1, amt: 'est_cost', f: ['block_code|ref:blocks|Blok|r', 'estate_code|ref:estates|Estate|r', 'target_year|number|Tahun Target|r', 'area_ha|number|Luas (ha)|r', 'est_cost|number|Estimasi Biaya (Rp)', 'reason|textarea|Alasan / Kajian|h'] },
 
@@ -56,28 +56,29 @@ var MODULES = {
   seed_dispatch: { g: 'nur', t: 'Penyaluran Bibit ke Lapangan', wf: 1, f: ['sd_no|text|No. Penyaluran|r,u', 'sd_date|date|Tanggal|r', 'batch_no|ref:seed_batches|Batch|r', 'estate_code|ref:estates|Estate|r', 'block_code|ref:blocks|Blok Tujuan|r', 'purpose|sel:Tanam Baru,Replanting,Sisipan|Tujuan|r', 'qty|number|Jumlah Bibit|r', 'lc_code|ref:lc_projects|Proyek LC (opsional)', 'vehicle_code|ref:vehicles|Kendaraan', 'receiver|text|Penerima Lapangan', 'notes|textarea|Catatan|h'] },
 
   // LAND CLEARING
-  lc_projects: { g: 'lc', t: 'Proyek Land Clearing', wf: 1, amt: 'budget', f: ['lc_code|text|Kode Proyek LC|r,u', 'name|text|Nama Proyek|r', 'estate_code|ref:estates|Estate|r', 'division_code|ref:divisions|Afdeling', 'block_code|ref:blocks|Blok (bila sudah ada)', 'lc_type|sel:Pembukaan Baru (New Planting),Replanting,Konversi Lahan|Jenis|r', 'area_ha|number|Luas Rencana (ha)|r', 'start_date|date|Mulai|r', 'end_date|date|Target Selesai', 'executor|sel:Internal,Kontraktor|Pelaksana|r', 'vendor_code|ref:vendors|Kontraktor', 'budget|number|Anggaran (Rp)', 'progress_pct|number|Progres Fisik (%)|ro', 'cost_real|number|Biaya Realisasi (Rp)|ro', 'geom|geo|Batas Areal (GeoJSON)|h', 'notes|textarea|Catatan|h'] },
+  lc_projects: { g: 'lc', t: 'Proyek Land Clearing', wf: 1, amt: 'budget', f: ['lc_code|text|Kode Proyek LC|r,u', 'name|text|Nama Proyek|r', 'estate_code|ref:estates|Estate|r', 'division_code|ref:divisions|Afdeling/Divisi', 'block_code|ref:blocks|Blok (bila sudah ada)', 'lc_type|sel:Pembukaan Baru (New Planting),Replanting,Konversi Lahan|Jenis|r', 'area_ha|number|Luas Rencana (ha)|r', 'start_date|date|Mulai|r', 'end_date|date|Target Selesai', 'executor|sel:Internal,Kontraktor|Pelaksana|r', 'vendor_code|ref:vendors|Kontraktor', 'budget|number|Anggaran (Rp)', 'progress_pct|number|Progres Fisik (%)|ro', 'cost_real|number|Biaya Realisasi (Rp)|ro', 'geom|geo|Batas Areal (GeoJSON)|h', 'notes|textarea|Catatan|h'] },
   lc_progress: { g: 'lc', t: 'Progres Harian LC', wf: 1, f: ['p_date|date|Tanggal|r', 'lc_code|ref:lc_projects|Proyek LC|r', 'estate_code|ref:estates|Estate|r', 'stage|sel:Survei & Pancang Batas,Imas,Tumbang,Rencek & Rumpuk,Pembuatan Jalan & Parit,Pancang Tanam,Lubang Tanam,Tanam Kacangan (LCC),Tanam Kelapa Sawit|Tahapan|r', 'ha_done|number|Luas Selesai (ha)|r', 'cost|number|Biaya (Rp)', 'spk_no|ref:bor_spk|No. SPK Borongan', 'equipment|text|Alat Berat / Unit', 'hk|number|HK', 'gps|gps|GPS|h', 'photo|photo|Foto Progres|h', 'notes|textarea|Catatan|h'] },
 
   // AGRONOMI
-  work_orders: { g: 'agro', t: 'Perintah Kerja (SPK)', wf: 1, amt: 'budget_rp', f: ['wo_no|text|No. SPK|r,u', 'wo_date|date|Tanggal|r', 'estate_code|ref:estates|Estate|r', 'division_code|ref:divisions|Afdeling', 'block_code|ref:blocks|Blok', 'activity|sel:Pemupukan,Semprot Gulma,Pruning,Pengendalian Hama,Perawatan Jalan,Perawatan Drainase,Sensus,Lainnya|Kegiatan|r', 'target_qty|number|Target', 'unit|sel:ha,pokok,m,HK|Satuan', 'mandor|text|Mandor', 'budget_rp|number|Anggaran (Rp)'] },
+  work_orders: { g: 'agro', t: 'Perintah Kerja (SPK)', wf: 1, amt: 'budget_rp', f: ['wo_no|text|No. SPK|r,u', 'wo_date|date|Tanggal|r', 'estate_code|ref:estates|Estate|r', 'division_code|ref:divisions|Afdeling/Divisi', 'block_code|ref:blocks|Blok', 'activity|sel:Pemupukan,Semprot Gulma,Pruning,Pengendalian Hama,Perawatan Jalan,Perawatan Drainase,Sensus,Lainnya|Kegiatan|r', 'target_qty|number|Target', 'unit|sel:ha,pokok,m,HK|Satuan', 'mandor|text|Mandor', 'budget_rp|number|Anggaran (Rp)'] },
   work_real: { g: 'agro', t: 'Realisasi Pekerjaan', wf: 1, f: ['wo_no|ref:work_orders|No. SPK|r', 'real_date|date|Tanggal|r', 'estate_code|ref:estates|Estate|r', 'block_code|ref:blocks|Blok', 'real_qty|number|Realisasi|r', 'hk|number|Hari Kerja (HK)', 'cost_rp|number|Biaya (Rp)', 'gps|gps|Lokasi GPS|h', 'photo|photo|Foto Bukti|h'] },
   fert_reco: { g: 'agro', t: 'Rekomendasi Pupuk', wf: 1, f: ['year|number|Tahun|r', 'estate_code|ref:estates|Estate|r', 'block_code|ref:blocks|Blok|r', 'item_code|ref:items|Jenis Pupuk|r', 'dose_kg_palm|number|Dosis (kg/pokok)|r', 'rounds|number|Rotasi per Tahun', 'basis|textarea|Dasar Rekomendasi (LSU/SSU)|h'] },
   fert_app: { g: 'agro', t: 'Aplikasi Pemupukan', wf: 1, f: ['app_date|date|Tanggal|r', 'estate_code|ref:estates|Estate|r', 'block_code|ref:blocks|Blok|r', 'item_code|ref:items|Pupuk|r', 'wh_code|ref:warehouses|Gudang Asal|r', 'qty_kg|number|Jumlah (kg)|r', 'palms_applied|number|Pokok Dipupuk', 'area_ha|number|Luas (ha)', 'hk|number|HK', 'gps|gps|GPS|h', 'photo|photo|Foto|h'] },
   lsu: { g: 'agro', t: 'Survei LSU & Lab', wf: 1, f: ['sample_no|text|No. Sampel|r,u', 'survey_date|date|Tanggal|r', 'estate_code|ref:estates|Estate|r', 'block_code|ref:blocks|Blok|r', 'frond|sel:Pelepah 9,Pelepah 17,Pelepah 25|Pelepah', 'sample_palms|number|Pokok Sampel', 'officer|text|Petugas', 'lab|text|Laboratorium|h', 'n_pct|number|N (%)', 'p_pct|number|P (%)', 'k_pct|number|K (%)', 'mg_pct|number|Mg (%)', 'b_ppm|number|B (ppm)', 'status_hara|text|Status Hara|ro', 'gps|gps|GPS|h'] },
   pest: { g: 'agro', t: 'Hama & Penyakit', f: ['obs_date|date|Tanggal|r', 'estate_code|ref:estates|Estate|r', 'block_code|ref:blocks|Blok|r', 'type|sel:Ulat Api,Ulat Kantong,Tikus,Oryctes,Ganoderma,Lainnya|Jenis|r', 'severity|sel:Ringan,Sedang,Berat|Tingkat|r', 'affected_palms|number|Pokok Terserang', 'action|textarea|Tindakan|h', 'gps|gps|GPS|h', 'photo|photo|Foto|h'] },
+  rainfall: { g: 'agro', t: 'Curah Hujan', uq: ['r_date', 'estate_code', 'division_code', 'station'], f: ['r_date|date|Tanggal|r', 'estate_code|ref:estates|Estate|r', 'division_code|ref:divisions|Afdeling/Divisi', 'station|text|Pos Penakar / Stasiun', 'mm|number|Curah Hujan (mm)|r', 'note|text|Catatan|h'] },
 
   // PANEN
-  harvest_plan: { g: 'harv', t: 'Rencana Panen & Ancak', f: ['plan_date|date|Tanggal|r', 'estate_code|ref:estates|Estate|r', 'division_code|ref:divisions|Afdeling|r', 'block_code|ref:blocks|Blok|r', 'ancak|text|Ancak', 'harvesters|number|Jumlah Pemanen', 'target_jjg|number|Target Janjang', 'target_kg|number|Target (kg)', 'rotation|number|Rotasi ke-'] },
-  harvest: { g: 'harv', t: 'Hasil Panen', wf: 1, uq: ['h_date', 'harvester_no', 'block_code', 'tph'], f: ['h_date|date|Tanggal|r', 'estate_code|ref:estates|Estate|r', 'division_code|ref:divisions|Afdeling|r', 'block_code|ref:blocks|Blok|r', 'harvester_no|ref:employees|Pemanen|r', 'tph|text|TPH', 'janjang|number|Janjang|r', 'kg|number|Berat (kg)|r', 'bjr|number|BJR (kg/jjg)|ro', 'brondolan_kg|number|Brondolan (kg)', 'mentah|number|Buah Mentah (jjg)', 'lewat_matang|number|Lewat Matang (jjg)', 'restan_jjg|number|Restan (jjg)', 'spb_no|text|No. SPB', 'gps|gps|GPS|h', 'photo|photo|Foto TPH|h'] },
+  harvest_plan: { g: 'harv', t: 'Rencana Panen & Ancak', f: ['plan_date|date|Tanggal|r', 'estate_code|ref:estates|Estate|r', 'division_code|ref:divisions|Afdeling/Divisi|r', 'block_code|ref:blocks|Blok|r', 'ancak|text|Ancak', 'harvesters|number|Jumlah Pemanen', 'target_jjg|number|Target Janjang', 'target_kg|number|Target (kg)', 'rotation|number|Rotasi ke-'] },
+  harvest: { g: 'harv', t: 'Hasil Panen', wf: 1, uq: ['h_date', 'harvester_no', 'block_code', 'tph'], f: ['h_date|date|Tanggal|r', 'estate_code|ref:estates|Estate|r', 'division_code|ref:divisions|Afdeling/Divisi|r', 'block_code|ref:blocks|Blok|r', 'harvester_no|ref:employees|Pemanen|r', 'tph|text|TPH', 'janjang|number|Janjang|r', 'kg|number|Berat (kg)|r', 'bjr|number|BJR (kg/jjg)|ro', 'brondolan_kg|number|Brondolan (kg)', 'mentah|number|Buah Mentah (jjg)', 'lewat_matang|number|Lewat Matang (jjg)', 'restan_jjg|number|Restan (jjg)', 'spb_no|text|No. SPB', 'gps|gps|GPS|h', 'photo|photo|Foto TPH|h'] },
 
   // KERJA BORONGAN (internal & kontraktor)
-  bor_spk: { g: 'bor', t: 'SPK Kerja Borongan', wf: 1, amt: 'value', f: ['spk_no|text|No. SPK|r,u', 'spk_date|date|Tanggal SPK|r', 'estate_code|ref:estates|Estate|r', 'division_code|ref:divisions|Afdeling', 'block_code|ref:blocks|Blok', 'work_cat|sel:Panen,Perawatan,Pemupukan,Pembibitan,Land Clearing,Infrastruktur,Angkutan,Lainnya|Kategori|r', 'work_type|text|Jenis Pekerjaan (mis. Piringan manual, Semprot gulma)|r', 'executor|sel:Internal,Eksternal|Pelaksana|r', 'vendor_code|ref:vendors|Kontraktor (eksternal)', 'mandor_no|ref:employees|Mandor / Ketua Regu (internal)', 'team|text|Anggota Regu Internal (no. karyawan, pisah koma)|h', 'unit|sel:Ha,Janjang,Kg,Ton,Pokok,Meter,Unit,HK,Lumpsum|Satuan|r', 'volume|number|Volume Kontrak|r', 'rate|number|Tarif per Satuan (Rp)|r', 'value|number|Nilai Kontrak (Rp)|ro', 'start_date|date|Mulai|r', 'end_date|date|Selesai|r', 'lc_code|ref:lc_projects|Proyek LC (opsional)', 'retention_pct|number|Retensi (%)|h', 'vol_done|number|Volume Terealisasi|ro', 'paid|number|Nilai Terbayar (Rp)|ro', 'notes|textarea|Lingkup & Spesifikasi|h'] },
+  bor_spk: { g: 'bor', t: 'SPK Kerja Borongan', wf: 1, amt: 'value', f: ['spk_no|text|No. SPK|r,u', 'spk_date|date|Tanggal SPK|r', 'estate_code|ref:estates|Estate|r', 'division_code|ref:divisions|Afdeling/Divisi', 'block_code|ref:blocks|Blok', 'work_cat|sel:Panen,Perawatan,Pemupukan,Pembibitan,Land Clearing,Infrastruktur,Angkutan,Lainnya|Kategori|r', 'work_type|text|Jenis Pekerjaan (mis. Piringan manual, Semprot gulma)|r', 'executor|sel:Internal,Eksternal|Pelaksana|r', 'vendor_code|ref:vendors|Kontraktor (eksternal)', 'mandor_no|ref:employees|Mandor / Ketua Regu (internal)', 'team|text|Anggota Regu Internal (no. karyawan, pisah koma)|h', 'unit|sel:Ha,Janjang,Kg,Ton,Pokok,Meter,Unit,HK,Lumpsum|Satuan|r', 'volume|number|Volume Kontrak|r', 'rate|number|Tarif per Satuan (Rp)|r', 'value|number|Nilai Kontrak (Rp)|ro', 'start_date|date|Mulai|r', 'end_date|date|Selesai|r', 'lc_code|ref:lc_projects|Proyek LC (opsional)', 'retention_pct|number|Retensi (%)|h', 'vol_done|number|Volume Terealisasi|ro', 'paid|number|Nilai Terbayar (Rp)|ro', 'notes|textarea|Lingkup & Spesifikasi|h'] },
   bor_ba: { g: 'bor', t: 'Berita Acara Opname Borongan', wf: 1, amt: 'net', f: ['ba_no|text|No. BA|r,u', 'ba_date|date|Tanggal|r', 'spk_no|ref:bor_spk|No. SPK|r', 'estate_code|ref:estates|Estate|r', 'period_from|date|Periode Dari', 'period_to|date|Periode Sampai', 'volume|number|Volume Diopname|r', 'qc_score|number|Nilai Mutu / QC (%)', 'audit_no|ref:audits|Hasil Audit QC (opsional)', 'deduct_pct|number|Potongan Mutu (%)', 'gross|number|Nilai Kotor (Rp)|ro', 'retention|number|Retensi (Rp)|ro', 'net|number|Nilai Dibayar (Rp)|ro', 'gps|gps|GPS|h', 'photo|photo|Foto Opname|h', 'notes|textarea|Catatan|h'] },
 
   // TRANSPORTASI
   vehicles: { g: 'logi', t: 'Kendaraan & Alat Berat', f: ['code|text|Kode Unit|r,u', 'plate|text|No. Polisi', 'type|sel:Dump Truck,Truk,Traktor,Excavator,Grader,Pickup,Lainnya|Jenis|r', 'estate_code|ref:estates|Estate', 'capacity_kg|number|Kapasitas (kg)', 'driver|text|Pengemudi', 'hm_km|number|HM/KM Terakhir', 'unit_status|sel:Aktif,Servis,Rusak,Afkir|Kondisi'] },
-  deliveries: { g: 'logi', t: 'SPB / Pengiriman TBS', wf: 1, f: ['spb_no|text|No. SPB|r,u', 'd_date|date|Tanggal|r', 'estate_code|ref:estates|Estate|r', 'division_code|ref:divisions|Afdeling', 'vehicle_code|ref:vehicles|Kendaraan|r', 'driver|text|Pengemudi', 'mill_code|ref:mills|PKS Tujuan|r', 'blocks|text|Asal Blok (pisah koma)', 'janjang|number|Janjang|r', 'est_kg|number|Taksasi (kg)', 'depart_time|text|Jam Berangkat', 'gps|gps|GPS|h'] },
+  deliveries: { g: 'logi', t: 'SPB / Pengiriman TBS', wf: 1, f: ['spb_no|text|No. SPB|r,u', 'd_date|date|Tanggal|r', 'estate_code|ref:estates|Estate|r', 'division_code|ref:divisions|Afdeling/Divisi', 'vehicle_code|ref:vehicles|Kendaraan|r', 'driver|text|Pengemudi', 'mill_code|ref:mills|PKS Tujuan|r', 'blocks|text|Asal Blok (pisah koma)', 'janjang|number|Janjang|r', 'est_kg|number|Taksasi (kg)', 'depart_time|text|Jam Berangkat', 'gps|gps|GPS|h'] },
 
   // PKS
   weighbridge: { g: 'mill', t: 'Timbangan & Grading', wf: 1, f: ['ticket_no|text|No. Tiket|r,u', 'w_date|date|Tanggal|r', 'mill_code|ref:mills|PKS|r', 'spb_no|ref:deliveries|No. SPB|r,u', 'estate_code|ref:estates|Estate Asal|ro', 'bruto_kg|number|Bruto (kg)|r', 'tara_kg|number|Tara (kg)|r', 'netto_kg|number|Netto (kg)|ro', 'unripe_pct|number|Mentah (%)', 'overripe_pct|number|Lewat Matang (%)', 'dirt_pct|number|Kotoran (%)', 'cut_pct|number|Potongan (%)', 'netto_final_kg|number|Netto Diterima (kg)|ro', 'input_mode|sel:Manual,Adapter Timbangan|Sumber Data'] },
@@ -85,7 +86,7 @@ var MODULES = {
   mill_dispatch: { g: 'mill', t: 'Dispatch Produk', wf: 1, f: ['do_no|text|No. DO|r,u', 'dp_date|date|Tanggal|r', 'mill_code|ref:mills|PKS|r', 'product|sel:CPO,Kernel,Cangkang,Fiber,Tankos|Produk|r', 'qty_kg|number|Jumlah (kg)|r', 'customer_code|ref:customers|Pembeli', 'contract_no|ref:sales_contracts|Kontrak', 'vehicle|text|Kendaraan/Tongkang'] },
 
   // SDM
-  employees: { g: 'hr', t: 'Karyawan', f: ['emp_no|text|No. Karyawan|r,u', 'name|text|Nama|r', 'estate_code|ref:estates|Estate (kosongkan bila Head Office)', 'division_code|ref:divisions|Afdeling', 'position|sel:Pemanen,Perawatan,Mandor,Krani,Asisten,Operator,Driver,Staf,Kepala Bagian,Manajer,Direksi,Lainnya|Jabatan|r', 'job_title|text|Nama Jabatan (mis. Asisten Afdeling II)', 'gender|sel:L,P|Jenis Kelamin', 'work_cal|sel:KEBUN,HO|Kalender Kerja (KEBUN/Region = Sen-Sab, HO = Sen-Jum)', 'supervisor|ref:employees|Atasan Langsung', 'supervisor2|ref:employees|Atasan ke-2 (opsional)', 'username|text|Akun Login Aplikasi (username)|h', 'email|text|Email|h', 'emp_type|sel:SKU,PKWT,BHL,Staf|Status Kerja', 'join_date|date|Tgl Masuk|h', 'nik|text|NIK|h,s', 'phone|text|No. WhatsApp (08xx/62xx)|h,s', 'bank_acct|text|No. Rekening|h,s', 'base_wage|number|Upah Pokok/Hari|h,s', 'active|sel:Ya,Tidak|Aktif'] },
+  employees: { g: 'hr', t: 'Karyawan', f: ['emp_no|text|No. Karyawan|r,u', 'name|text|Nama|r', 'estate_code|ref:estates|Estate (kosongkan bila Head Office)', 'division_code|ref:divisions|Afdeling/Divisi', 'position|sel:Pemanen,Perawatan,Mandor,Krani,Asisten,Operator,Driver,Staf,Kepala Bagian,Manajer,Direksi,Lainnya|Jabatan|r', 'job_title|text|Nama Jabatan (mis. Asisten Afdeling/Divisi II)', 'gender|sel:L,P|Jenis Kelamin', 'work_cal|sel:KEBUN,HO|Kalender Kerja (KEBUN/Region = Sen-Sab, HO = Sen-Jum)', 'supervisor|ref:employees|Atasan Langsung', 'supervisor2|ref:employees|Atasan ke-2 (opsional)', 'username|text|Akun Login Aplikasi (username)|h', 'email|text|Email|h', 'emp_type|sel:SKU,PKWT,BHL,Staf|Status Kerja', 'join_date|date|Tgl Masuk|h', 'nik|text|NIK|h,s', 'phone|text|No. WhatsApp (08xx/62xx)|h,s', 'bank_acct|text|No. Rekening|h,s', 'base_wage|number|Upah Pokok/Hari|h,s', 'active|sel:Ya,Tidak|Aktif'] },
   attendance: { g: 'hr', t: 'Absensi Harian', uq: ['a_date', 'emp_no'], f: ['a_date|date|Tanggal|r', 'estate_code|ref:estates|Estate|r', 'emp_no|ref:employees|Karyawan|r', 'att|sel:H,S,I,C,M,L|Kehadiran|r', 'activity|text|Pekerjaan', 'hk|number|HK', 'ot_hours|number|Lembur (jam)', 'gps|gps|GPS|h'] },
 
   // HARI LIBUR (diatur admin; dipakai perhitungan cuti per kalender kerja)
@@ -117,7 +118,7 @@ var MODULES = {
   ispo: { g: 'comp', t: 'ISPO Assessment', f: ['criteria_code|text|Kode Kriteria|r', 'principle|text|Prinsip|r', 'criteria|textarea|Kriteria / Indikator|r', 'reg_ref|text|Acuan Regulasi', 'estate_code|ref:estates|Estate|r', 'compliance|sel:Terpenuhi,Sebagian,Belum,N/A|Pemenuhan|r', 'evidence|file|Bukti|h', 'owner|text|PIC', 'due_date|date|Target'] },
   // AUDIT & INSPEKSI
   aud_templates: { g: 'aud', t: 'Template Checklist Audit', f: ['code|text|Kode Template|r,u', 'name|text|Nama Template|r', 'category|sel:Lapangan - Panen,Lapangan - Perawatan,Lapangan - Pemupukan,Lapangan - Infrastruktur,Pembibitan,Land Clearing,Borongan / QC Kontraktor,Administrasi Kantor,Gudang & Stock Opname,Keuangan & Kas,K3/HSE,ISPO/RSPO,Lainnya|Kategori|r', 'scoring|sel:Ya/Tidak,Skala 1-5|Metode Penilaian|r', 'pass_score|number|Nilai Lulus (%)', 'items|textarea|Butir Pemeriksaan (1 baris = 1 butir: Pertanyaan | bobot | KRITIS)|r'] },
-  audits: { g: 'aud', t: 'Pelaksanaan Audit', wf: 1, f: ['audit_no|text|No. Audit|r,u', 'audit_date|date|Tanggal|r', 'template_code|ref:aud_templates|Template|r', 'category|text|Kategori|ro', 'estate_code|ref:estates|Estate|r', 'division_code|ref:divisions|Afdeling', 'block_code|ref:blocks|Blok / Lokasi', 'target_ref|text|Objek (No. SPK / Gudang / Dokumen)', 'auditor|text|Auditor|r', 'auditee|text|Auditee / PIC Unit', 'pic_user|text|Akun PIC Tindak Lanjut (username)|h', 'score|number|Nilai (%)|ro', 'result|text|Hasil|ro', 'findings_n|number|Jumlah Temuan|ro', 'answers|json|Jawaban Checklist|h', 'gps|gps|GPS|h', 'photo|photo|Foto Utama|h', 'summary|textarea|Ringkasan / Kesimpulan|h'] },
+  audits: { g: 'aud', t: 'Pelaksanaan Audit', wf: 1, f: ['audit_no|text|No. Audit|r,u', 'audit_date|date|Tanggal|r', 'template_code|ref:aud_templates|Template|r', 'category|text|Kategori|ro', 'estate_code|ref:estates|Estate|r', 'division_code|ref:divisions|Afdeling/Divisi', 'block_code|ref:blocks|Blok / Lokasi', 'target_ref|text|Objek (No. SPK / Gudang / Dokumen)', 'auditor|text|Auditor|r', 'auditee|text|Auditee / PIC Unit', 'pic_user|text|Akun PIC Tindak Lanjut (username)|h', 'score|number|Nilai (%)|ro', 'result|text|Hasil|ro', 'findings_n|number|Jumlah Temuan|ro', 'answers|json|Jawaban Checklist|h', 'gps|gps|GPS|h', 'photo|photo|Foto Utama|h', 'summary|textarea|Ringkasan / Kesimpulan|h'] },
   findings: { g: 'aud', t: 'Temuan Audit & CAPA', wf: 1, f: ['f_no|text|No. Temuan|r,u', 'f_date|date|Tanggal|r', 'source|sel:Audit Internal,Audit Eksternal,Audit Lapangan,Audit Administrasi,ISPO,K3,Inspeksi Region|Sumber|r', 'estate_code|ref:estates|Estate|r', 'audit_no|ref:audits|No. Audit|h', 'block_code|ref:blocks|Blok / Lokasi|h', 'finding|textarea|Temuan|r', 'risk|sel:Rendah,Sedang,Tinggi,Kritis|Risiko|r', 'capa|textarea|Tindakan Korektif|h', 'pic|text|PIC', 'pic_user|text|Akun PIC (username)|h', 'due_date|date|Batas Waktu', 'close_status|sel:Open,In Progress,Closed|Status Tindak Lanjut', 'evidence|photo|Foto Bukti Perbaikan|h', 'closed_date|date|Tanggal Ditutup|h'] },
   k3: { g: 'comp', t: 'K3, Kebakaran & Lingkungan', wf: 1, f: ['inc_date|date|Tanggal|r', 'estate_code|ref:estates|Estate|r', 'inc_type|sel:Kecelakaan Kerja,Near Miss,Kebakaran,Titik Api,Pencemaran,Inspeksi APD|Jenis|r', 'severity|sel:Ringan,Sedang,Berat,Fatal|Tingkat|r', 'description|textarea|Uraian|r', 'action|textarea|Tindakan|h', 'gps|gps|GPS|h', 'photo|photo|Foto|h'] },
 
@@ -140,7 +141,7 @@ var ROLES = {
   ESTATE_MANAGER: { t: 'Estate Manager', all: 'V', nur: 'VEP', lc: 'VEP', bor: 'VEP', aud: 'VEP', plant: 'VEP', agro: 'VEP', harv: 'VEP', logi: 'VEP', inv: 'VEP', hr: 'VEP', asset: 'VEP', comp: 'VEP', docs: 'VEP', proc: 'VEP' },
   ASST_MANAGER: { t: 'Assistant Manager (Askep)', all: 'V', nur: 'VEP', lc: 'VEP', bor: 'VEP', aud: 'VE', plant: 'VEP', agro: 'VEP', harv: 'VEP', logi: 'VE' },
   KTU: { t: 'Chief Clerk / KTU', all: 'V', bor: 'VE', aud: 'VE', inv: 'VEP', proc: 'VE', hr: 'VE', docs: 'VE', fin: 'VE' },
-  ASST_AFD: { t: 'Asisten Afdeling', all: 'V', nur: 'VEP', lc: 'VE', bor: 'VE', aud: 'VE', plant: 'VE', agro: 'VEP', harv: 'VEP', logi: 'VE', hr: 'VE' },
+  ASST_AFD: { t: 'Asisten Afdeling/Divisi', all: 'V', nur: 'VEP', lc: 'VE', bor: 'VE', aud: 'VE', plant: 'VE', agro: 'VEP', harv: 'VEP', logi: 'VE', hr: 'VE' },
   MANDOR: { t: 'Foreman / Mandor', all: 'V', nur: 'VE', lc: 'VE', bor: 'VE', agro: 'VE', harv: 'VE', hr: 'VE', fin: '', comm: '' },
   KRANI: { t: 'Clerk / Krani', all: 'V', nur: 'VE', lc: 'VE', bor: 'VE', harv: 'VE', logi: 'VE', agro: 'VE', hr: 'VE', fin: '', comm: '' },
   WAREHOUSE: { t: 'Warehouse Officer', all: 'V', aud: 'V', inv: 'VE', fin: '' },
@@ -439,7 +440,7 @@ function maskSens_(ctx, sc, r) {
 /* ---------------- API: LIST / GET ---------------- */
 function apiList(ctx, p) {
   var sc = sc_(p.mod); need_(ctx, sc.g, 'V');
-  var rows = rowsOf_(p.mod).filter(function (r) { return inScope_(ctx, sc, r); });
+  var rows = rowsOf_(p.mod).filter(function (r) { return inScope_(ctx, sc, r) && fltRow_(p.mod, sc, r); });
   var f = p.filters || {};
   Object.keys(f).forEach(function (k) {
     if (f[k] === '' || f[k] == null) return;
@@ -535,7 +536,7 @@ function saveCore_(ctx, sc, input) {
     if (dup) throw err_(f.label + ' "' + rec[f.key] + '" sudah digunakan', 'DUP');
   });
   if (sc.uq) {
-    var dup2 = all.filter(function (r) { return r.id !== selfId && r.status !== WF.CANCELLED && sc.uq.every(function (k) { return String(r[k]) === String(rec[k]); }); })[0];
+    var dup2 = all.filter(function (r) { return r.id !== selfId && r.status !== WF.CANCELLED && sc.uq.every(function (k) { return String(r[k] == null ? '' : r[k]) === String(rec[k] == null ? '' : rec[k]); }); })[0];
     if (dup2) throw err_('Duplikat: kombinasi ' + sc.uq.join(' + ') + ' sudah tercatat', 'DUP');
   }
   licenseGuardCount_(ctx, sc, existing);
@@ -686,6 +687,7 @@ function apiRefs(ctx, p) {
     out[m] = rowsOf_(m).filter(function (r) { return inScope_(ctx, sc, r) && r.status !== WF.CANCELLED; }).map(function (r) {
       var o = { v: String(r[k]), l: String(r[k]) + (lk && r[lk] ? ' — ' + r[lk] : '') };
       if (r.estate_code) o.e = String(r.estate_code); if (r.division_code) o.d = String(r.division_code);
+      if (r.region_code) o.r = String(r.region_code); if (r.company_code) o.c = String(r.company_code);
       return o;
     }).slice(0, 5000);
   });
@@ -1123,7 +1125,7 @@ function stockBal_(item, wh, excludeId) {
 var HOOKS = {
   before: {
     blocks: function (r) {
-      var d = findBy_('divisions', 'code', r.division_code); if (d) sameEstate_(r, d.estate_code, 'Afdeling ' + r.division_code);
+      var d = findBy_('divisions', 'code', r.division_code); if (d) sameEstate_(r, d.estate_code, 'Afdeling/Divisi ' + r.division_code);
       nonNeg_(r, ['legal_ha', 'planted_ha', 'palms']);
       r.sph = Number(r.planted_ha) > 0 && Number(r.palms) > 0 ? Math.round(Number(r.palms) / Number(r.planted_ha)) : '';
       if (r.planting_year && (r.planting_year < 1900 || r.planting_year > 2100)) throw err_('Tahun tanam tidak wajar', 'VALID');
@@ -1155,7 +1157,7 @@ var HOOKS = {
     harvest_plan: function (r) { var b = blockOf_(r.block_code); r.estate_code = b.estate_code; r.division_code = b.division_code; },
     harvest: function (r) {
       var b = blockOf_(r.block_code);
-      if (r.division_code && String(r.division_code) !== String(b.division_code)) throw err_('Blok ' + r.block_code + ' bukan milik Afdeling ' + r.division_code, 'VALID');
+      if (r.division_code && String(r.division_code) !== String(b.division_code)) throw err_('Blok ' + r.block_code + ' bukan milik Afdeling/Divisi ' + r.division_code, 'VALID');
       r.estate_code = b.estate_code; r.division_code = b.division_code;
       var h = findBy_('employees', 'emp_no', r.harvester_no); if (h) sameEstate_(r, h.estate_code, 'Pemanen ' + r.harvester_no);
       nonNeg_(r, ['janjang', 'kg', 'brondolan_kg', 'mentah', 'lewat_matang', 'restan_jjg']);
@@ -1168,7 +1170,7 @@ var HOOKS = {
     deliveries: function (r) {
       var v = findBy_('vehicles', 'code', r.vehicle_code);
       if (v && v.unit_status && ['Rusak', 'Afkir'].indexOf(v.unit_status) > -1) throw err_('Kendaraan ' + r.vehicle_code + ' berstatus ' + v.unit_status, 'VALID');
-      if (r.division_code) { var d = findBy_('divisions', 'code', r.division_code); if (d) sameEstate_(r, d.estate_code, 'Afdeling'); }
+      if (r.division_code) { var d = findBy_('divisions', 'code', r.division_code); if (d) sameEstate_(r, d.estate_code, 'Afdeling/Divisi'); }
       nonNeg_(r, ['janjang', 'est_kg']);
     },
     weighbridge: function (r) {
@@ -1273,12 +1275,51 @@ var HOOKS = {
 /* ---------------- KUMPULAN DATA TRANSAKSI ---------------- */
 // Literal string (bukan WF.*) agar aman terhadap urutan pemuatan berkas .gs
 var VALID_ST = ['SUBMITTED', 'VERIFIED', 'APPROVED', 'POSTED', 'ACTIVE'];
+/* ---------------- FILTER GLOBAL: Perusahaan / Region / Estate / Afdeling-Divisi ----------------
+   Diisi per panggilan RPC dari payload (company, region, estate, division) lalu dipakai tx_, daftar modul, peta, dan rekap. */
+var FLTP_ = null;
+function fltSet_(p) {
+  p = p || {};
+  var F = { company: String(p.company || ''), region: String(p.region || ''), estate: String(p.estate || ''), division: String(p.division || '') };
+  FLTP_ = (F.company || F.region || F.estate || F.division) ? F : null;
+}
+function fltEst_() {
+  var F = FLTP_; if (!F) return null;
+  if (F._e !== undefined) return F._e;
+  var set = null, est = F.estate;
+  if (!est && F.division) { var dv = findBy_('divisions', 'code', F.division); if (dv) est = String(dv.estate_code || ''); }
+  if (est) { set = {}; set[est] = 1; }
+  else if (F.region || F.company) {
+    set = {}; var regs = {};
+    rowsOf_('regions').forEach(function (r) { if ((!F.region || String(r.code) === F.region) && (!F.company || String(r.company_code) === F.company)) regs[r.code] = 1; });
+    rowsOf_('estates').forEach(function (e) { if (regs[e.region_code]) set[e.code] = 1; });
+  }
+  F._e = set; return set;
+}
+function fltHasDiv_(sc) { if (sc._hd === undefined) sc._hd = sc.fields.some(function (f) { return f.key === 'division_code'; }); return sc._hd; }
+/** true bila baris lolos filter global (baris tanpa estate ikut tersaring bila filter aktif). */
+function fltRow_(mod, sc, r) {
+  var F = FLTP_; if (!F) return true;
+  if (mod === 'companies') return !F.company || String(r.code) === F.company;
+  if (mod === 'regions') return (!F.company || String(r.company_code) === F.company) && (!F.region || String(r.code) === F.region);
+  var es = fltEst_();
+  if (es) {
+    var ek = mod === 'estates' ? 'code' : sc.scope === 'estate_code' ? 'estate_code' : null;
+    if (ek && !es[String(r[ek] || '')]) return false;
+  }
+  if (F.division) {
+    if (mod === 'divisions') return String(r.code) === F.division;
+    if (fltHasDiv_(sc) && String(r.division_code || '') !== F.division) return false;
+  }
+  return true;
+}
 function tx_(ctx, mod, p) {
   var sc = sc_(mod); if (!perm_(ctx, sc.g, 'V')) return [];
   var from = p.from || '0000', to = p.to || '9999', inclDraft = !!p.draft;
   return rowsOf_(mod).filter(function (r) {
     if (!inScope_(ctx, sc, r)) return false;
     if (p.estate && sc.scope && String(r[sc.scope]) !== String(p.estate)) return false;
+    if (!fltRow_(mod, sc, r)) return false;
     if (sc.wf && VALID_ST.indexOf(r.status) < 0 && !(inclDraft && r.status === WF.DRAFT)) return false;
     var d = dateOf_(sc, r); return d >= from && d <= to;
   });
@@ -1344,7 +1385,7 @@ function apiReport(ctx, p) {
   if (type === 'production') {
     var g = p.group || 'estate_code', hv = tx_(ctx, 'harvest', P), grp = groupBy_(hv, function (r) { return r[g]; });
     var blk = {}; rowsOf_('blocks').forEach(function (b) { blk[b.code] = b; });
-    out.title = 'Laporan Produksi TBS per ' + ({ estate_code: 'Estate', division_code: 'Afdeling', block_code: 'Blok', harvester_no: 'Pemanen', h_date: 'Tanggal' }[g] || g);
+    out.title = 'Laporan Produksi TBS per ' + ({ estate_code: 'Estate', division_code: 'Afdeling/Divisi', block_code: 'Blok', harvester_no: 'Pemanen', h_date: 'Tanggal' }[g] || g);
     out.cols = [C('key', 'Kelompok'), C('records', 'Transaksi', 1), C('janjang', 'Janjang', 1), C('ton', 'Produksi (ton)', 1), C('bjr', 'BJR', 1), C('ha', 'Luas TM (ha)', 1), C('ton_ha', 'Ton/ha', 1), C('restan', 'Restan (jjg)', 1), C('mentah_pct', 'Mentah (%)', 1)];
     out.rows = Object.keys(grp).sort().map(function (k) {
       var rs = grp[k], kg = sum_(rs, 'kg'), j = sum_(rs, 'janjang'), ha = 0;
@@ -1365,7 +1406,7 @@ function apiReport(ctx, p) {
     }).sort(function (a, b) { return b.ton - a.ton; });
     out.note = 'Premi adalah simulasi dari parameter Pengaturan (basis ' + st.basis_kg + ' kg/hari). Payroll resmi wajib divalidasi HR & Finance sesuai kebijakan dan regulasi yang berlaku.';
   } else if (type === 'reconcile') {
-    var dl = tx_(ctx, 'deliveries', P), hv3 = tx_(ctx, 'harvest', { from: '0000', to: '9999', estate: P.estate, draft: true }), wbs = rowsOf_('weighbridge').filter(function (w) { return w.status !== WF.CANCELLED; });
+    var dl = tx_(ctx, 'deliveries', P), hv3 = tx_(ctx, 'harvest', { from: '0000', to: '9999', estate: P.estate, draft: true }), wbs = rowsOf_('weighbridge').filter(function (w) { return w.status !== WF.CANCELLED && fltRow_('weighbridge', sc_('weighbridge'), w); });
     out.title = 'Rekonsiliasi Panen → SPB → Timbangan PKS';
     out.cols = [C('spb', 'No. SPB'), C('date', 'Tanggal'), C('estate', 'Estate'), C('mill', 'PKS'), C('jjg', 'Janjang SPB', 1), C('hv_kg', 'Panen Tercatat (kg)', 1), C('est', 'Taksasi (kg)', 1), C('netto', 'Netto PKS (kg)', 1), C('diff', 'Selisih Panen vs PKS (kg)', 1), C('diff_pct', 'Selisih (%)', 1), C('flag', 'Status')];
     out.rows = dl.map(function (d) {
@@ -1380,7 +1421,7 @@ function apiReport(ctx, p) {
   } else if (type === 'stock') {
     need_(ctx, 'inv', 'V'); out.title = 'Saldo & Nilai Persediaan (mutasi POSTED, metode harga standar/terakhir)';
     var items = {}; rowsOf_('items').forEach(function (i) { items[i.code] = i; });
-    var mv = rowsOf_('stock_moves').filter(function (m) { return m.status === WF.POSTED && inScope_(ctx, sc_('stock_moves'), m) && (!P.estate || m.estate_code === P.estate) && m.m_date <= P.to; });
+    var mv = rowsOf_('stock_moves').filter(function (m) { return m.status === WF.POSTED && inScope_(ctx, sc_('stock_moves'), m) && (!P.estate || m.estate_code === P.estate) && fltRow_('stock_moves', sc_('stock_moves'), m) && m.m_date <= P.to; });
     var g2 = groupBy_(mv, function (m) { return m.wh_code + '|' + m.item_code; });
     out.cols = [C('wh', 'Gudang'), C('item', 'Barang'), C('name', 'Nama'), C('in', 'Masuk', 1), C('out', 'Keluar', 1), C('bal', 'Saldo', 1), C('uom', 'Satuan'), C('min', 'Minimum', 1), C('value', 'Nilai (Rp)', 1), C('flag', 'Status')];
     out.rows = Object.keys(g2).map(function (k) {
@@ -1419,7 +1460,7 @@ function apiReport(ctx, p) {
     out.rows = Object.keys(tb).sort().map(function (a) { var c = coa[a] || {}, s = c.normal === 'K' ? tb[a].k - tb[a].d : tb[a].d - tb[a].k; return { acct: a, name: c.name || '', type: c.acc_type || '', debit: r2_(tb[a].d), credit: r2_(tb[a].k), saldo: r2_(s) }; });
   } else if (type === 'quality') {
     var hq = tx_(ctx, 'harvest', P), gq = groupBy_(hq, function (r) { return r.division_code; });
-    out.title = 'Mutu Buah per Afdeling'; out.cols = [C('div', 'Afdeling'), C('jjg', 'Janjang', 1), C('mentah', 'Mentah (%)', 1), C('lewat', 'Lewat Matang (%)', 1), C('brd', 'Brondolan (kg)', 1), C('restan', 'Restan (jjg)', 1)];
+    out.title = 'Mutu Buah per Afdeling/Divisi'; out.cols = [C('div', 'Afdeling/Divisi'), C('jjg', 'Janjang', 1), C('mentah', 'Mentah (%)', 1), C('lewat', 'Lewat Matang (%)', 1), C('brd', 'Brondolan (kg)', 1), C('restan', 'Restan (jjg)', 1)];
     out.rows = Object.keys(gq).map(function (k) { var rs = gq[k], j = sum_(rs, 'janjang'); return { div: k, jjg: j, mentah: j ? r2_(sum_(rs, 'mentah') / j * 100) : 0, lewat: j ? r2_(sum_(rs, 'lewat_matang') / j * 100) : 0, brd: sum_(rs, 'brondolan_kg'), restan: sum_(rs, 'restan_jjg') }; });
   } else if (type === 'attendance') {
     var at = tx_(ctx, 'attendance', P), ga = groupBy_(at, function (r) { return r.estate_code + '|' + r.a_date; });
@@ -1512,13 +1553,95 @@ function apiAiAsk(ctx, p) {
   }
   var ql = q.toLowerCase(), ans = [];
   if (/produksi|panen|ton|turun|naik/.test(ql)) ans.push('Produksi periode ini ' + k.harvest_ton + ' ton (BJR ' + k.bjr + ', ' + k.ton_ha_year + ' ton/ha/th). Estate tertinggi: ' + (d.by_estate[0] ? d.by_estate[0].estate + ' ' + d.by_estate[0].ton + ' t' : '-') + '; terendah: ' + (d.by_estate.length ? d.by_estate[d.by_estate.length - 1].estate + ' ' + d.by_estate[d.by_estate.length - 1].ton + ' t' : '-') + '.');
-  if (/restan|mutu|mentah/.test(ql)) ans.push('Restan ' + k.restan_jjg + ' janjang dan buah mentah ' + k.mentah_pct + '%. Periksa laporan Mutu Buah per Afdeling untuk lokasi penyebabnya.');
+  if (/restan|mutu|mentah/.test(ql)) ans.push('Restan ' + k.restan_jjg + ' janjang dan buah mentah ' + k.mentah_pct + '%. Periksa laporan Mutu Buah per Afdeling/Divisi untuk lokasi penyebabnya.');
   if (/pks|oer|ker|rendemen|pabrik/.test(ql)) ans.push('OER ' + k.oer + '% dan KER ' + k.ker + '% dari ' + k.ffb_ton + ' ton TBS olah. Selisih panen vs netto PKS ' + k.recon_diff_pct + '%.');
   if (/biaya|cost|anggaran/.test(ql)) ans.push('Biaya operasional tercatat Rp ' + fmtNum_(k.cost_rp) + ' (Rp ' + fmtNum_(k.cost_per_ton) + '/ton, Rp ' + fmtNum_(k.cost_per_ha) + '/ha). Lihat laporan Budget vs Actual untuk per cost center.');
   if (/stok|pupuk|gudang|izin|audit|peringatan/.test(ql)) ans.push(d.alerts.length ? 'Peringatan aktif: ' + d.alerts.slice(0, 8).map(function (a) { return a.text; }).join('; ') : 'Tidak ada peringatan stok/legal/audit aktif.');
   if (/replant|tua|umur/.test(ql)) ans.push('Lihat tab Forecast → Kandidat Replanting (blok berumur ≥ 25 tahun).');
   if (!ans.length) ans.push('Ringkasan data: ' + facts);
   return { answer: ans.join('\n\n'), engine: 'Analitik berbasis aturan (AI eksternal belum diaktifkan)', facts: facts };
+}
+
+/* ---------------- CURAH HUJAN: rekap tahunan, 5 tahunan, 10 tahunan, bulanan + lokasi prakiraan ----------------
+   Hujan harian per estate = rata-rata semua pos penakar/afdeling yang melapor pada tanggal itu.
+   Angka gabungan (region/perusahaan) = rata-rata antar-estate yang punya data pada tahun tersebut.
+   Bulan kering < 60 mm, bulan basah > 100 mm (Schmidt-Ferguson). Hari hujan = hari dengan curah hujan > 0 mm. */
+function rainPeriod_(y, n) { var s = y - ((y - 1) % n); return { y0: s, y1: s + n - 1 }; }
+function rainSF_(q) {
+  if (q == null) return '';
+  var t = [[0.143, 'A (sangat basah)'], [0.333, 'B (basah)'], [0.6, 'C (agak basah)'], [1, 'D (sedang)'], [1.67, 'E (agak kering)'], [3, 'F (kering)'], [7, 'G (sangat kering)']];
+  for (var i = 0; i < t.length; i++) if (q < t[i][0]) return t[i][1];
+  return 'H (luar biasa kering)';
+}
+function apiRain(ctx, p) {
+  need_(ctx, 'agro', 'V');
+  p = p || {};
+  var rows = tx_(ctx, 'rainfall', { from: '0000', to: '9999', estate: p.estate || '' }), note = '';
+  if (FLTP_ && FLTP_.division && !rows.length) {
+    var keep = FLTP_.division; FLTP_.division = '';
+    rows = tx_(ctx, 'rainfall', { from: '0000', to: '9999', estate: p.estate || '' }).filter(function (r) { return !r.division_code || String(r.division_code) === keep; });
+    FLTP_.division = keep; if (rows.length) note = 'Afdeling/Divisi ini belum punya pos penakar sendiri; dipakai data pos penakar tingkat estate.';
+  }
+  var estName = {}; rowsOf_('estates').forEach(function (e) { estName[e.code] = e.name; });
+  /* hujan harian per estate */
+  var day = {};
+  rows.forEach(function (r) {
+    var mm = Number(r.mm); if (!isFinite(mm) || mm < 0) return;
+    var e = String(r.estate_code || '-'), d = String(r.r_date).substr(0, 10); if (d.length < 10) return;
+    var k = e + '|' + d; (day[k] = day[k] || { e: e, d: d, s: 0, n: 0 }); day[k].s += mm; day[k].n++;
+  });
+  /* per estate per tahun */
+  var E = {}, minY = 9999, maxY = 0;
+  Object.keys(day).forEach(function (k) {
+    var x = day[k], mm = x.s / x.n, y = Number(x.d.substr(0, 4)), m = Number(x.d.substr(5, 2)) - 1;
+    var ey = (E[x.e] = E[x.e] || {})[y] || (E[x.e][y] = { mm: 0, hh: 0, max: 0, mon: [null, null, null, null, null, null, null, null, null, null, null, null], days: 0 });
+    ey.mm += mm; ey.days++; if (mm > 0) ey.hh++; if (mm > ey.max) ey.max = mm; ey.mon[m] = (ey.mon[m] || 0) + mm;
+    if (y < minY) minY = y; if (y > maxY) maxY = y;
+  });
+  var ests = Object.keys(E).sort(), years = [];
+  for (var y = minY; y <= maxY && maxY; y++) {
+    var have = ests.filter(function (e) { return E[e][y]; }); if (!have.length) continue;
+    var avg = function (fn) { return have.reduce(function (s, e) { return s + fn(E[e][y]); }, 0) / have.length; };
+    var mon = []; for (var m = 0; m < 12; m++) { var hm = have.filter(function (e) { return E[e][y].mon[m] != null; }); mon.push(hm.length ? r2_(hm.reduce(function (s, e) { return s + E[e][y].mon[m]; }, 0) / hm.length, 1) : null); }
+    var filled = mon.filter(function (v) { return v != null; });
+    years.push({ y: y, mm: r2_(avg(function (o) { return o.mm; }), 1), hh: Math.round(avg(function (o) { return o.hh; })), max: r2_(Math.max.apply(null, have.map(function (e) { return E[e][y].max; })), 1),
+      months: filled.length, bk: filled.filter(function (v) { return v < 60; }).length, bb: filled.filter(function (v) { return v > 100; }).length, mon: mon, estates: have.length, complete: filled.length === 12 && y < Number(today_().substr(0, 4)) });
+  }
+  var per = function (n) {
+    var g = {}; years.forEach(function (o) { var pr = rainPeriod_(o.y, n), k = pr.y0; (g[k] = g[k] || { y0: pr.y0, y1: pr.y1, ys: [] }).ys.push(o); });
+    return Object.keys(g).sort().map(function (k) {
+      var x = g[k], ys = x.ys, a = function (f) { return r2_(ys.reduce(function (s, o) { return s + o[f]; }, 0) / ys.length, 1); };
+      return { label: x.y0 + '–' + x.y1, y0: x.y0, y1: x.y1, n_years: ys.length, mm_avg: a('mm'), mm_total: r2_(ys.reduce(function (s, o) { return s + o.mm; }, 0), 1), hh_avg: a('hh'), bk_avg: a('bk'), bb_avg: a('bb'), max: r2_(Math.max.apply(null, ys.map(function (o) { return o.max; })), 1) };
+    });
+  };
+  var full = years.filter(function (o) { return o.complete; }), base = full.length ? full : years;
+  var bkA = base.length ? base.reduce(function (s, o) { return s + o.bk; }, 0) / base.length : 0, bbA = base.length ? base.reduce(function (s, o) { return s + o.bb; }, 0) / base.length : 0;
+  var q = bbA ? r2_(bkA / bbA, 3) : null;
+  var span = years.length ? years[years.length - 1].y - years[0].y + 1 : 0;
+  return {
+    years: years, p5: per(5), p10: span > 10 ? per(10) : [], span: { from: years.length ? years[0].y : null, to: years.length ? years[years.length - 1].y : null, n: span },
+    avg: { mm: base.length ? r2_(base.reduce(function (s, o) { return s + o.mm; }, 0) / base.length, 1) : 0, hh: base.length ? Math.round(base.reduce(function (s, o) { return s + o.hh; }, 0) / base.length) : 0, bk: r2_(bkA, 1), bb: r2_(bbA, 1), q: q, sf: rainSF_(q), years_used: base.length },
+    by_estate: ests.map(function (e) { var o = { estate: e, name: estName[e] || e, years: {} }; Object.keys(E[e]).forEach(function (y) { o.years[y] = r2_(E[e][y].mm, 1); }); return o; }),
+    records: rows.length, note: note, loc: rainLoc_(ctx), generated: now_()
+  };
+}
+/** Titik lokasi untuk prakiraan online: koordinat afdeling → estate → rata-rata estate → titik tengah blok. */
+function rainLoc_(ctx) {
+  var F = FLTP_ || {}, num = function (v) { var n = Number(v); return isFinite(n) && v !== '' && v != null ? n : null; };
+  if (F.division) { var d = findBy_('divisions', 'code', F.division); if (d && num(d.lat) != null && num(d.lon) != null) return { lat: num(d.lat), lon: num(d.lon), label: 'Afdeling/Divisi ' + (d.name || d.code), src: 'koordinat Afdeling/Divisi' }; }
+  var es = fltEst_(), ests = rowsOf_('estates').filter(function (e) { return (!es || es[e.code]) && inScope_(ctx, sc_('estates'), e); });
+  var pts = ests.filter(function (e) { return num(e.lat) != null && num(e.lon) != null; });
+  var lbl = F.estate ? 'Estate ' + ((ests[0] || {}).name || F.estate) : F.region ? 'Region ' + F.region : F.company ? 'Perusahaan ' + F.company : 'Seluruh estate';
+  if (pts.length) return { lat: r2_(pts.reduce(function (s, e) { return s + num(e.lat); }, 0) / pts.length, 5), lon: r2_(pts.reduce(function (s, e) { return s + num(e.lon); }, 0) / pts.length, 5), label: lbl, src: pts.length > 1 ? 'rata-rata koordinat ' + pts.length + ' estate' : 'koordinat Estate' };
+  var mnx = 999, mny = 999, mxx = -999, mxy = -999, n = 0;
+  var walk = function (c) { if (typeof c[0] === 'number') { if (c[0] < mnx) mnx = c[0]; if (c[0] > mxx) mxx = c[0]; if (c[1] < mny) mny = c[1]; if (c[1] > mxy) mxy = c[1]; n++; } else c.forEach(walk); };
+  tx_(ctx, 'blocks', { from: '0000', to: '9999' }).forEach(function (b) {
+    var g = chunkGet_(b.geom); if (!g) return; try { g = JSON.parse(g); } catch (e) { return; }
+    var geom = g.type === 'Feature' ? g.geometry : g.type === 'FeatureCollection' ? (g.features[0] || {}).geometry : g;
+    if (geom && geom.coordinates) try { walk(geom.coordinates); } catch (e) { }
+  });
+  if (n && Math.abs(mny) <= 90 && Math.abs(mnx) <= 180) return { lat: r2_((mny + mxy) / 2, 5), lon: r2_((mnx + mxx) / 2, 5), label: lbl, src: 'titik tengah batas blok' };
+  return null;
 }
 
 
@@ -2716,7 +2839,7 @@ function opsReport_(ctx, type, P, out, C) {
 var API = {
   me: 'apiMe', logout: 'apiLogout', list: 'apiList', get: 'apiGet', save: 'apiSave', remove: 'apiRemove', transition: 'apiTransition',
   batch: 'apiBatch', refs: 'apiRefs', pending: 'apiPending', notifs: 'apiNotifs', dashboard: 'apiDashboard', report: 'apiReport',
-  mapData: 'apiMapData', forecast: 'apiForecast', aiAsk: 'apiAiAsk', settingsSave: 'apiSettingsSave', profile: 'apiProfile',
+  mapData: 'apiMapData', forecast: 'apiForecast', rain: 'apiRain', aiAsk: 'apiAiAsk', settingsSave: 'apiSettingsSave', profile: 'apiProfile',
   changePw: 'apiChangePw', mfaSetup: 'apiMfaSetup', mfaEnable: 'apiMfaEnable', users: 'apiUsers', userSave: 'apiUserSave',
   license: 'apiLicense', usage: 'apiUsage', trim: 'apiTrim', archive: 'apiArchive', audit: 'apiAudit',
   wfMeta: 'apiWfMeta', wfList: 'apiWfList', wfGet: 'apiWfGet', wfCalc: 'apiWfCalc', wfSave: 'apiWfSave', wfAct: 'apiWfAct', wfNotify: 'apiWfNotify',
@@ -2724,12 +2847,12 @@ var API = {
   multi: 'apiMulti', qrResolve: 'apiQrResolve', opsSummary: 'apiOpsSummary', borFill: 'apiBorFill', audRun: 'apiAudTpl'
 };
 /** Beberapa panggilan baca dalam SATU eksekusi Apps Script (hemat waktu bolak-balik ~1 detik per panggilan). */
-var MULTI_OK = ['refs', 'list', 'get', 'dashboard', 'pending', 'wfMeta', 'wfList', 'wfGet', 'mapData', 'report', 'notifs', 'usage', 'audit', 'me', 'qrResolve', 'opsSummary', 'audRun', 'borFill'];
+var MULTI_OK = ['refs', 'rain', 'list', 'get', 'dashboard', 'pending', 'wfMeta', 'wfList', 'wfGet', 'mapData', 'report', 'notifs', 'usage', 'audit', 'me', 'qrResolve', 'opsSummary', 'audRun', 'borFill'];
 function apiMulti(ctx, p) {
   return (p.calls || []).slice(0, 10).map(function (c) {
     var a = String(c && c[0]);
     if (MULTI_OK.indexOf(a) < 0 || !API[a]) return { ok: false, error: 'Aksi tidak boleh dibatch: ' + a, code: 'NOACTION' };
-    try { return { ok: true, data: fn_(API[a])(ctx, (c && c[1]) || {}) }; } catch (e) { return { ok: false, error: String(e && e.message || e), code: (e && e.code) || 'ERR' }; }
+    try { fltSet_((c && c[1]) || {}); return { ok: true, data: fn_(API[a])(ctx, (c && c[1]) || {}) }; } catch (e) { return { ok: false, error: String(e && e.message || e), code: (e && e.code) || 'ERR' }; }
   });
 }
 var PUBLIC = { login: 'apiLogin', ping: 'apiPing', publicInfo: 'apiPublic', wfTokenInfo: 'apiWfTokenInfo', wfTokenAct: 'apiWfTokenAct' };
@@ -2747,7 +2870,7 @@ function rpc(action, token, payload, device) {
   try {
     var data;
     if (PUBLIC[action]) data = fn_(PUBLIC[action])(payload || {});
-    else if (API[action]) data = fn_(API[action])(ctx_(token, device), payload || {});
+    else if (API[action]) { fltSet_(payload); data = fn_(API[action])(ctx_(token, device), payload || {}); }
     else throw err_('Aksi tidak dikenal: ' + action, 'NOACTION');
     return JSON.stringify({ ok: true, data: data, ms: Date.now() - t0 });
   } catch (e) {
@@ -2797,10 +2920,10 @@ function menuUsage() {
 function menuUrl() { SpreadsheetApp.getUi().alert('URL Web App:\n' + (ScriptApp.getService().getUrl() || 'Belum di-deploy. Deploy > New deployment > Web app.')); }
 
 /** Memeriksa berkas HTML: penanda akhir berkas (deteksi terpotong), karakter non-ASCII di skrip (deteksi rusak saat salin), dan sintaks JS. */
-var HTML_EXPECT = { App: 32836, Views: 67735, Map: 24884, Layers: 55669, WorkflowUI: 86657, OpsUI: 55280 };
+var HTML_EXPECT = { App: 35242, Views: 74776, Map: 29803, Layers: 55683, WorkflowUI: 86767, OpsUI: 55323, Iklim: 25611 };
 function cekHtml_() {
   var hasil = [];
-  ['Index', 'Styles', 'App', 'Views', 'Map', 'Layers', 'WorkflowUI', 'OpsUI'].forEach(function (n) {
+  ['Index', 'Styles', 'App', 'Views', 'Map', 'Layers', 'WorkflowUI', 'OpsUI', 'Iklim'].forEach(function (n) {
     var c; try { c = HtmlService.createHtmlOutputFromFile(n).getContent(); } catch (e) { hasil.push(n + '.html → TIDAK ADA (buat lewat + → HTML, nama persis "' + n + '")' + (n === 'WorkflowUI' ? ' — catatan: nama "Workflow" sudah dipakai Workflow.gs, editor menolak nama kembar' : n === 'OpsUI' ? ' — nama sengaja beda dari Operasi.gs' : '')); return; }
     if (!HTML_EXPECT[n]) return;
     var msgs = [];
@@ -2826,7 +2949,7 @@ function cekInstalasi() {
     'Auth.gs': ['USER_COLS', 'SESS_COLS', 'apiLogin', 'hashPw_', 'perm_'],
     'License.gs': ['TIERS', 'licenseInfo_', 'apiLicense'],
     'Business.gs': ['HOOKS', 'OUTFLOW', 'stockBal_', 'r2_'],
-    'Reports.gs': ['VALID_ST', 'apiDashboard', 'apiReport', 'apiMapData', 'apiForecast'],
+    'Reports.gs': ['VALID_ST', 'apiDashboard', 'apiReport', 'apiMapData', 'apiForecast', 'apiRain', 'fltSet_'],
     'Code.gs': ['API', 'rpc', 'setup'],
     'Operasi.gs': ['OPS_HOOKS', 'apiQrResolve', 'apiOpsSummary', 'opsVerifyPage_'],
     'Workflow.gs': ['WFX_TYPES', 'apiWfSave', 'apiWfAct', 'wfxLeaveCalc_', 'wfxTokenPage_'],
@@ -2880,7 +3003,7 @@ function seedDemo() {
   put('companies', { code: 'CMP-001', name: 'PT Contoh Sawit Nusantara (DATA CONTOH)' });
   put('regions', { code: 'REG-001', name: 'Region Riau (contoh)', company_code: 'CMP-001', manager: '-' });
   put('mills', { code: 'PKS-01', name: 'PKS Contoh 45 TPH', company_code: 'CMP-001', capacity_tph: 45 });
-  put('estates', { code: 'EST-001', name: 'Kebun Contoh Satu', region_code: 'REG-001', hgu_ha: 3200, managed_ha: 3000, manager: '-', mill_code: 'PKS-01' });
+  put('estates', { code: 'EST-001', name: 'Kebun Contoh Satu', region_code: 'REG-001', hgu_ha: 3200, managed_ha: 3000, manager: '-', mill_code: 'PKS-01', lat: 0.512, lon: 101.437 });
   ['AFD-01', 'AFD-02', 'AFD-03'].forEach(function (d, i) { put('divisions', { code: d, name: 'Afdeling ' + (i + 1), estate_code: 'EST-001', assistant: '-' }); });
   var lat0 = 0.52, lng0 = 101.43, s = 0.005, years = [2008, 2012, 2016, 2021, 2010, 2014, 2018, 2023, 1999];
   for (var i = 0; i < 9; i++) {
@@ -2889,6 +3012,7 @@ function seedDemo() {
     put('blocks', { code: 'BLK-' + String.fromCharCode(65 + r) + (c + 1), estate_code: 'EST-001', division_code: 'AFD-0' + (r + 1), legal_ha: 31, planted_ha: 30, planting_year: yr, variety: 'DxP', palms: 30 * (130 + i), crop_status: (2026 - yr) < 4 ? 'TBM' : (2026 - yr) > 25 ? 'TT' : 'TM', topography: 'Datar', geom: JSON.stringify(poly) });
   }
   ['NPK-15', 'MOP', 'DOLOMIT'].forEach(function (k, i) { put('items', { code: k, name: ['Pupuk NPK 15-15-15', 'Pupuk MOP (KCl)', 'Dolomit'][i], category: 'Pupuk', uom: 'kg', min_stock: 2000, price: [9500, 8200, 1500][i] }); });
+  try { seedRain_('EST-001', 11); } catch (e) { Logger.log('seed curah hujan: ' + e); }
   put('warehouses', { code: 'WH-001', name: 'Gudang Kebun Contoh', estate_code: 'EST-001', keeper: '-' });
   put('stock_moves', { m_date: today_(), wh_code: 'WH-001', estate_code: 'EST-001', item_code: 'NPK-15', move_type: 'IN', qty: 10000, ref_doc: 'SALDO AWAL CONTOH' }, WF.POSTED);
   put('vehicles', { code: 'DT-01', plate: 'BM 1234 XX', type: 'Dump Truck', estate_code: 'EST-001', capacity_kg: 8000, unit_status: 'Aktif' });
@@ -2957,6 +3081,30 @@ function clearDemo() {
   });
   try { SpreadsheetApp.getUi().alert(n + ' baris data contoh dihapus.'); } catch (e) { }
   return n;
+}
+
+/** Data contoh curah hujan harian (pos penakar tingkat estate) selama n tahun penuh + tahun berjalan, ditulis sekaligus agar cepat. */
+function seedRain_(est, nYears) {
+  var sc = sc_('rainfall'), s = sh_(sc.sheet, modHeaders_(sc)), h = s.getRange(1, 1, 1, s.getLastColumn()).getValues()[0];
+  var seed = 20260101, rnd = function () { seed |= 0; seed = seed + 0x6D2B79F5 | 0; var t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+  var MEAN = [220, 170, 250, 260, 190, 110, 95, 120, 160, 230, 280, 270], P = [.5, .45, .55, .55, .45, .3, .27, .32, .42, .55, .6, .6];
+  var y1 = Number(today_().substr(0, 4)), y0 = y1 - nYears, end = today_(), ts = now_(), rows = [];
+  for (var y = y0; y <= y1; y++) {
+    var yf = y % 7 === 3 ? 0.72 : y % 5 === 1 ? 1.18 : 0.9 + rnd() * 0.2;
+    for (var m = 0; m < 12; m++) {
+      var dim = new Date(y, m + 1, 0).getDate(), mean = MEAN[m] * yf / (dim * P[m]);
+      for (var d = 1; d <= dim; d++) {
+        var ds = y + '-' + ('0' + (m + 1)).slice(-2) + '-' + ('0' + d).slice(-2); if (ds >= end) break;
+        if (rnd() > P[m]) continue;
+        var mm = Math.round(-Math.log(1 - rnd()) * mean * 10) / 10; if (mm < 0.5) mm = 0.5;
+        var rec = { id: uid_(), r_date: ds, estate_code: est, division_code: '', station: 'PH-01 Kantor Kebun', mm: mm, note: 'DATA CONTOH', status: WF.ACTIVE, version: 1, deleted: false, created_at: ts, created_by: 'seed', updated_at: ts, updated_by: 'seed', device: 'seed-demo' };
+        rows.push(h.map(function (k) { return cellIn_(rec[k], ''); }));
+      }
+    }
+  }
+  if (rows.length) s.getRange(s.getLastRow() + 1, 1, rows.length, h.length).setValues(rows);
+  invalidate_(sc.sheet);
+  return rows.length;
 }
 
 
