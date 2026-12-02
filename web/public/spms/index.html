@@ -112,7 +112,7 @@ table.tbl{width:100%;border-collapse:collapse;font-size:13px}.tbl th{position:st
 #lightbox{position:fixed;inset:0;background:rgba(0,0,0,.92);z-index:95;touch-action:none}.lb-stage{position:absolute;inset:0;overflow:hidden;display:flex;align-items:center;justify-content:center}
 .gal figure{position:relative}.gal .med-ed{position:absolute;top:4px;right:4px;background:rgba(255,255,255,.92);border-radius:8px;min-height:30px;padding:3px 6px;box-shadow:0 1px 4px rgba(0,0,0,.25)}
 .gps-me{position:relative;width:44px;height:44px}.gps-me .gps-dot{position:absolute;left:14px;top:14px;width:16px;height:16px;border-radius:50%;background:#1a73e8;border:3px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.2),0 1px 4px rgba(0,0,0,.35)}
-.gps-me .gps-arrow{position:absolute;left:0;top:0;width:44px;height:44px;transform-origin:22px 22px;transition:transform .25s linear;filter:drop-shadow(0 1px 1px rgba(0,0,0,.35))}
+.gps-me .gps-arrow{position:absolute;left:0;top:0;width:44px;height:44px;transform-origin:22px 22px;transition:transform .08s linear;will-change:transform;filter:drop-shadow(0 1px 1px rgba(0,0,0,.35))}
 .gps-chip{top:10px;left:10px;display:flex;align-items:center;gap:6px;padding:5px 6px 5px 10px;font-size:12px;max-width:calc(100% - 90px);flex-wrap:wrap}.gps-chip .btn{min-height:30px;padding:3px 9px}.gps-acc{font-weight:600;display:flex;align-items:center;gap:4px}
 .leaflet-control-attribution.attr-compact{font-size:9.5px;line-height:1.35;max-width:46vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;padding:1px 6px;border-radius:6px 0 0 0;opacity:.85}
 .leaflet-control-attribution.attr-compact.open{white-space:normal;max-width:80vw;opacity:1}.leaflet-control-scale-line{font-size:10px;padding:0 4px;line-height:1.4}
@@ -201,12 +201,12 @@ table.tbl{width:100%;border-collapse:collapse;font-size:13px}.tbl th{position:st
   <div id="lightbox" class="hidden"><div class="lb-stage"><img id="lbImg" alt=""></div>
     <div class="lb-bar"><button onclick="UI.zoomBy(1.3)">＋</button><button onclick="UI.zoomBy(1/1.3)">－</button><button onclick="UI.zoomReset()">⟲</button><button onclick="UI.zoomClose()">✕</button></div></div>
 
-  <script src="config.js?v=134-1"></script>
-<script src="supabase.js?v=134-1"></script>
-<script src="engine.js?v=134-1"></script>
-<script src="supa-api.js?v=134-1"></script>
+  <script src="config.js?v=135-1"></script>
+<script src="supabase.js?v=135-1"></script>
+<script src="engine.js?v=135-1"></script>
+<script src="supa-api.js?v=135-1"></script>
 <script>if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(function () {});</script>
-<script>window.BOOT = {"version": "1.3.4 \u00b7 Supabase", "build": "134-1", "name": "KebunRakyat SPMS", "brand": {"title": "KebunRakyat SPMS", "subtitle": "Manajemen Perkebunan Rakyat"}};</script>
+<script>window.BOOT = {"version": "1.3.5 \u00b7 Supabase", "build": "135-1", "name": "KebunRakyat SPMS", "brand": {"title": "KebunRakyat SPMS", "subtitle": "Manajemen Perkebunan Rakyat"}};</script>
   <script>
 /* ===== JsCore: state, API, router (tombol Back), tema, login/logout ===== */
 'use strict';
@@ -613,12 +613,27 @@ var UI = {
     if (t.indexOf('sel:') === 0) return '<div>' + L + '<select id="' + id + '" name="' + k + '">' + (req ? '' : '<option value=""></option>') + t.slice(4).split('|').map(function (o) { return '<option' + (String(val) === o ? ' selected' : '') + '>' + esc(o) + '</option>'; }).join('') + '</select></div>';
     if (t.indexOf('ref:') === 0) {
       var target = t.slice(4), rows = orgFilter(Data.peek(target) || []).filter(function (r) { return r.deleted != 1; });
-      if (target === 'Varietas' && v === undefined) rows = rows;
       return '<div>' + L + '<select id="' + id + '" name="' + k + '" data-ref="' + target + '"><option value="">— pilih —</option>' + rows.map(function (r) { return '<option value="' + r.id + '"' + (r.id === val ? ' selected' : '') + '>' + esc(r.code ? r.code + ' · ' + (r.name || '') : (r.name || r.id)) + '</option>'; }).join('') + '</select></div>';
     }
     if (t === 'photo') return '<div class="full">' + L + '<div class="row"><img id="' + id + '_pv" src="' + (val || App.avatar({ name: '?' })) + '" style="width:64px;height:64px;border-radius:50%;object-fit:cover;cursor:zoom-in" onclick="UI.zoom(this.src)"><input type="file" accept="image/*" capture="user" style="flex:1" onchange="UI.pickPhoto(this,\'' + id + '\')"><input type="hidden" id="' + id + '" name="' + k + '" value="' + esc(val) + '"></div></div>';
     var type = t === 'num' || t === 'money' ? 'number' : t === 'date' ? 'date' : 'text';
     return '<div>' + L + '<input id="' + id + '" name="' + k + '" type="' + type + '"' + (type === 'number' ? ' step="any" inputmode="decimal"' : '') + ' value="' + esc(val) + '"></div>';
+  },
+  /** Pilihan bertingkat: daftar Varietas hanya berisi varietas milik Komoditas yang dipilih (kosong bila komoditas belum punya varietas). */
+  REF_DEP: { Varietas: 'commodity_id' },
+  linkRefs: function (el) {
+    $$('select[data-ref]', el).forEach(function (sel) {
+      var k = UI.REF_DEP[sel.dataset.ref], par = k && el.querySelector('select[name="' + k + '"]'); if (!par || par === sel) return;
+      var all = [].slice.call(sel.options).filter(function (o) { return o.value; }).map(function (o) { return { v: o.value, t: o.textContent }; }), by = {};
+      (Data.peek(sel.dataset.ref) || []).forEach(function (r) { by[r.id] = r[k]; });
+      var apply = function () {
+        var pv = par.value, cur = sel.value, keep = pv ? all.filter(function (o) { return by[o.v] === pv; }) : [];
+        var ph = !pv ? '— pilih ' + (par.closest('div').querySelector('label') || {}).textContent + ' dulu —' : keep.length ? '— pilih —' : '— belum ada ' + (sel.closest('div').querySelector('label') || {}).textContent.toLowerCase() + ' untuk komoditas ini —';
+        sel.innerHTML = '<option value="">' + esc(ph) + '</option>' + keep.map(function (o) { return '<option value="' + esc(o.v) + '">' + esc(o.t) + '</option>'; }).join('');
+        sel.value = keep.some(function (o) { return o.v === cur; }) ? cur : ''; sel.disabled = !keep.length;
+      };
+      par.addEventListener('change', apply); par._refresh = apply; apply();
+    });
   },
   pickPhoto: function (inp, id) {
     var f = inp.files[0]; if (!f) return;
@@ -657,6 +672,7 @@ var UI = {
             Data.invalidate(ent); UI.toast(s.label + ' tersimpan.', 'ok'); close(); resolve(r.row);
           }).catch(function (e) { $('#fmErr', el).textContent = e.message; btn.disabled = false; btn.innerHTML = ic('check') + ' Simpan'; });
         } }] });
+      UI.linkRefs(m.el);
       if (opt.after) opt.after(m.el, row);
     });
   },
@@ -991,7 +1007,7 @@ Views.treeForm = function (row, defaults) {
     b.onclick = function () { b.disabled = true; Geo.once().then(function (pt) { $('[name=lat]', el).value = pt.lat.toFixed(7); $('[name=lng]', el).value = pt.lng.toFixed(7); UI.toast('±' + Math.round(pt.acc) + ' m', pt.acc <= 5 ? 'ok' : 'warn'); }).catch(function (e) { UI.toast(e.message, 'bad'); }).then(function () { b.disabled = false; }); };
     $('form', el).appendChild(b);
     var pc = $('[name=parcel_id]', el), cm = $('[name=commodity_id]', el), code = $('[name=code]', el);
-    pc.addEventListener('change', function () { var bd = (Data.peek('Bidang') || []).filter(function (x) { return x.id === pc.value; })[0]; if (bd && bd.commodity_id && !cm.value) cm.value = bd.commodity_id;
+    pc.addEventListener('change', function () { var bd = (Data.peek('Bidang') || []).filter(function (x) { return x.id === pc.value; })[0]; if (bd && bd.commodity_id && !cm.value) { cm.value = bd.commodity_id; cm.dispatchEvent(new Event('change')); }
       if (!row && (!code.value || code.dataset.auto === code.value)) {   // kode otomatis: lanjut dari nomor terbesar (data pohon dimuat dulu bila belum) → tidak bentrok
         var pre = bd ? bd.code : 'TR', want = pc.value;
         Data.nextTreeNo(bd || { id: '', code: 'TR' }).then(function (n) { if (pc.value !== want || (code.value && code.dataset.auto !== code.value)) return; code.value = code.dataset.auto = pre + '-' + ('0000' + (n + 1)).slice(-4); }).catch(function () {}); } });
@@ -1967,23 +1983,39 @@ function compactAttribution(map) {
 }
 /* ---------- Penunjuk arah (kompas perangkat) + titik GPS dengan panah, dipakai Peta & Ukur Lahan ---------- */
 var Compass = {
-  heading: null, subs: [], on: false,
+  heading: null, subs: [], on: false, vx: null, vy: null, raf: 0,
+  /** Arah hadap HP (0° = utara, searah jarum jam), benar baik HP dipegang datar maupun tegak:
+   *  gabungan arah ujung atas layar (HP datar) + arah belakang layar (HP tegak), dari matriks rotasi alpha/beta/gamma. */
+  fromEuler: function (al, be, ga) {
+    var r = Math.PI / 180, cA = Math.cos(al * r), sA = Math.sin(al * r), cB = Math.cos(be * r), sB = Math.sin(be * r), cG = Math.cos(ga * r), sG = Math.sin(ga * r);
+    var hx = -cB * sA - (cG * sA * sB + cA * sG), hy = cA * cB - (sA * sG - cA * cG * sB);
+    if (hx * hx + hy * hy < 0.01) return null;   // posisi ambigu (mis. layar menghadap ke bawah) → abaikan
+    return (Math.atan2(hx, hy) / r + 360) % 360;
+  },
   start: function () {
     if (Compass.on) return; Compass.on = true;
     var h = function (e) {
       var v = null;
-      if (typeof e.webkitCompassHeading === 'number') v = e.webkitCompassHeading;                       // iPhone/iPad
-      else if (e.absolute && typeof e.alpha === 'number') v = 360 - e.alpha;                             // Android (deviceorientationabsolute)
-      if (v === null) return;
+      if (typeof e.webkitCompassHeading === 'number' && e.webkitCompassHeading >= 0) v = e.webkitCompassHeading;   // iPhone/iPad (sudah dikompensasi kemiringan)
+      else if ((e.absolute || e.type === 'deviceorientationabsolute') && typeof e.alpha === 'number' && e.alpha !== null)   // Android
+        v = typeof e.beta === 'number' && typeof e.gamma === 'number' ? Compass.fromEuler(e.alpha, e.beta, e.gamma) : 360 - e.alpha;
+      if (v === null || isNaN(v)) return;
       var so = (screen.orientation && typeof screen.orientation.angle === 'number') ? screen.orientation.angle : (window.orientation || 0);
-      Compass.set((v + so + 360) % 360, 'kompas');
+      Compass.feed((v + so + 360) % 360);
     };
-    var bind = function () { if ('ondeviceorientationabsolute' in window) window.addEventListener('deviceorientationabsolute', h); else window.addEventListener('deviceorientation', h); };
-    bind();
+    if ('ondeviceorientationabsolute' in window) window.addEventListener('deviceorientationabsolute', h); else window.addEventListener('deviceorientation', h);
     if (window.DeviceOrientationEvent && typeof DeviceOrientationEvent.requestPermission === 'function')   // iOS: wajib izin dari ketukan pengguna (data mengalir setelah diizinkan)
       DeviceOrientationEvent.requestPermission().catch(function () {});
   },
-  set: function (deg, src) { if (deg === null || isNaN(deg)) return; Compass.heading = Math.round(deg); Compass.src = src; Compass.subs.forEach(function (f) { try { f(Compass.heading); } catch (e) { /* abaikan */ } }); },
+  /** Penghalus cepat: rata-rata vektor (aman di sekitar 0°/360°), lompatan besar langsung diikuti → responsif tapi tidak bergetar. */
+  feed: function (deg) {
+    var r = deg * Math.PI / 180, x = Math.sin(r), y = Math.cos(r);
+    if (Compass.vx === null || Compass.src !== 'kompas') { Compass.vx = x; Compass.vy = y; }
+    else { var d = Math.abs(((deg - Compass.raw + 540) % 360) - 180), k = d > 40 ? 0.8 : d > 10 ? 0.5 : 0.25; Compass.vx += k * (x - Compass.vx); Compass.vy += k * (y - Compass.vy); }
+    Compass.raw = (Math.atan2(Compass.vx, Compass.vy) * 180 / Math.PI + 360) % 360; Compass.src = 'kompas';
+    if (!Compass.raf) Compass.raf = requestAnimationFrame(function () { Compass.raf = 0; Compass.set(Compass.raw, 'kompas'); });
+  },
+  set: function (deg, src) { if (deg === null || isNaN(deg)) return; var v = Math.round(deg) % 360; Compass.src = src; if (v === Compass.heading) return; Compass.heading = v; Compass.subs.forEach(function (f) { try { f(Compass.heading); } catch (e) { /* abaikan */ } }); },
   sub: function (f) { Compass.subs.push(f); if (Compass.heading !== null) f(Compass.heading); return function () { Compass.subs = Compass.subs.filter(function (x) { return x !== f; }); }; }
 };
 /** Titik "posisi saya": bulatan biru + panah kecil arah hadap perangkat + lingkaran akurasi */
@@ -1991,7 +2023,9 @@ function GpsMe(map) {
   var icon = L.divIcon({ className: '', iconSize: [44, 44], iconAnchor: [22, 22],
     html: '<div class="gps-me"><svg class="gps-arrow" viewBox="0 0 44 44" style="display:none"><path d="M22 2 L29 15 L22 12 L15 15 Z" fill="#1a73e8" stroke="#fff" stroke-width="1.5" stroke-linejoin="round"/></svg><div class="gps-dot"></div></div>' });
   var me = { mk: null, acc: null, ll: null };
-  var turn = function (deg) { var el = me.mk && me.mk.getElement && me.mk.getElement(); var a = el && el.querySelector('.gps-arrow'); if (a) { a.style.display = 'block'; a.style.transform = 'rotate(' + deg + 'deg)'; } };
+  var rot = null;   // sudut kumulatif: 359° → 1° berputar +2°, bukan memutar balik hampir satu lingkaran
+  var turn = function (deg) { var el = me.mk && me.mk.getElement && me.mk.getElement(); var a = el && el.querySelector('.gps-arrow'); if (!a) return;
+    rot = rot === null ? deg : rot + (((deg - rot) % 360 + 540) % 360 - 180); a.style.display = 'block'; a.style.transform = 'rotate(' + rot + 'deg)'; };
   var unsub = Compass.sub(turn);
   me.update = function (lat, lng, acc, gpsHeading, speed) {
     me.ll = [lat, lng];
@@ -2036,7 +2070,7 @@ var Track = {
     if (Track.btn) Track.btn.classList.remove('on');
   }
 };
-Compass.sub(function () { if (Track.chip && Track.watch !== null) { var s = Track.chip.querySelector('.gps-acc'); if (s && Track.last) s.innerHTML = ic('locate', 14) + ' ±' + nf(Track.last.accuracy, 1) + ' m · ' + Compass.heading + '°'; } });
+var chipT = 0; Compass.sub(function () { var n = Date.now(); if (n - chipT < 250) return; chipT = n; if (Track.chip && Track.watch !== null) { var s = Track.chip.querySelector('.gps-acc'); if (s && Track.last) s.innerHTML = ic('locate', 14) + ' ±' + nf(Track.last.accuracy, 1) + ' m · ' + Compass.heading + '°'; } });
 </script>
 
   <script>
@@ -3189,7 +3223,7 @@ Router.reg('about', { render: function (el) {
   el.innerHTML = vh('Tentang Aplikasi') + '<div class="grid g2"><div class="card"><div class="row" style="gap:14px"><img src="' + (S.boot.settings.brand.logo || App.defLogo()) + '" style="width:72px;height:72px;border-radius:16px;cursor:zoom-in" onclick="UI.zoom(this.src)"><div><h2 style="margin:0">' + esc(S.boot.settings.brand.title) + '</h2><div class="muted">' + esc(a.name) + '</div></div></div>' +
     '<div class="pop-r" style="margin-top:12px"><span>Versi aplikasi</span><b>' + esc(a.version) + '</b></div><div class="pop-r"><span>Build</span><b>' + esc(a.build) + '</b></div><div class="pop-r"><span>Lisensi</span><b>' + esc(L.label) + (L.exp ? ' · s/d ' + fdate(L.exp) : '') + '</b></div><div class="pop-r"><span>ID instalasi</span><b>' + esc(L.install_id) + '</b></div>' +
     '<div class="pop-r"><span>Antrean offline</span><b>' + S.queue.length + ' data</b></div><div class="row" style="margin-top:12px"><button class="btn" onclick="Legal.show(\'terms\')">Syarat & Ketentuan</button><button class="btn" onclick="Legal.show(\'privacy\')">Pemberitahuan Privasi</button>' + (S.queue.length ? '<button class="btn primary" onclick="Sync.flush()">Sinkronkan sekarang</button>' : '') + '</div></div>' +
-    '<div class="card"><h3>Riwayat versi</h3><p><b>1.3.4</b> — peta: tambah pohon dan laporkan hama/penyakit langsung di <b>posisi GPS</b> (atau ketuk peta; ketuk titik pohon untuk menautkan kasus ke pohon), titik baru langsung tampil &amp; ditandai; kasus hama/penyakit di peta kini bisa diklik untuk melihat info &amp; foto, ubah, dan tambah foto. Perbaikan: menyimpan Riwayat Pohon (Observasi) tidak lagi gagal "Pohon wajib diisi".</p><p><b>1.3.3</b> — peta: teks sumber peta &amp; skala tidak lagi menutupi tombol; GPS dengan panah arah hadap perangkat (kompas) dan <b>Auto-center ON/OFF</b> (otomatis OFF saat peta digeser); Ukur Lahan: jejak GPS yang berpotongan sendiri (simpul kecil karena GPS goyang) dirapikan otomatis sehingga pengukuran bisa disimpan.</p><p><b>1.3.2</b> — perbaikan: setelah menyimpan batas bidang hasil gambar/ketuk di peta, bidang &amp; titik pohon tidak hilang lagi (tanpa perlu refresh); saat menggambar batas atau mengukur, ketukan di atas bidang/pohon yang sudah ada kini menambah titik (bukan membuka info).</p><p><b>1.3.1</b> — perbaikan: titik pohon kembali tampil di atas bidang lahan; cetak peta PDF kini dengan <b>pratinjau</b> halaman sebelum diunduh.</p><p><b>1.3.0</b> — peta: info lengkap bidang saat diklik (luas, keliling, petani, kebun, jumlah pohon) &amp; tombol Zoom ke bidang / layer / foto udara; Data Pohon: pilih banyak sekaligus, hapus terpilih, geser posisi pohon di peta (seret atau panah per 0,2–5 m, cocok untuk foto udara); foto: ubah kategori/keterangan &amp; hapus foto salah unggah.</p><p><b>1.2.1</b> — perbaikan: peta tidak error bila ada laporan hama tanpa koordinat; kode pohon otomatis (grid tanam / impor SHP) melanjutkan nomor terbesar sehingga tidak bentrok; ekspor GeoJSON tanpa fitur kosong; siap pindah foto ke Supabase.</p><p><b>1.2.0</b> — impor/ekspor Shapefile (SHP) di peta, impor/ekspor Excel di semua tabel data, pratinjau grid tanam langsung di peta, perbaikan simpan grid &amp; unggah foto/video/PDF untuk Super Admin, label koordinat cetak peta tidak terpotong, tombol Tes koneksi AI.</p><p><b>1.1.0</b> — layer foto udara drone PMTiles (online URL &amp; offline file besar), ortho ikut tercetak di PDF, menu Mode Lapangan, tombol mengambang PWA dapat digeser/diciutkan/disembunyikan.</p><p><b>1.0.0</b> (' + esc(a.build) + ') — rilis awal: multi-tenant RBAC, survei GPS/GNSS/RTK, peta GIS, digital tree + QR, dokumentasi, operasional, panen, inventori, keuangan double-entry, AI assistant, cetak peta PDF, PWA offline.</p>' +
+    '<div class="card"><h3>Riwayat versi</h3><p><b>1.3.5</b> — pilihan <b>Varietas</b> kini hanya menampilkan varietas milik komoditas yang dipilih (kosong bila komoditas belum punya varietas); server menolak varietas yang tidak cocok. Kompas titik GPS lebih cepat &amp; stabil: benar saat HP dipegang datar maupun tegak, getaran sensor diredam, dan panah tidak lagi berputar satu lingkaran saat melewati arah utara.</p><p><b>1.3.4</b> — peta: tambah pohon dan laporkan hama/penyakit langsung di <b>posisi GPS</b> (atau ketuk peta; ketuk titik pohon untuk menautkan kasus ke pohon), titik baru langsung tampil &amp; ditandai; kasus hama/penyakit di peta kini bisa diklik untuk melihat info &amp; foto, ubah, dan tambah foto. Perbaikan: menyimpan Riwayat Pohon (Observasi) tidak lagi gagal "Pohon wajib diisi".</p><p><b>1.3.3</b> — peta: teks sumber peta &amp; skala tidak lagi menutupi tombol; GPS dengan panah arah hadap perangkat (kompas) dan <b>Auto-center ON/OFF</b> (otomatis OFF saat peta digeser); Ukur Lahan: jejak GPS yang berpotongan sendiri (simpul kecil karena GPS goyang) dirapikan otomatis sehingga pengukuran bisa disimpan.</p><p><b>1.3.2</b> — perbaikan: setelah menyimpan batas bidang hasil gambar/ketuk di peta, bidang &amp; titik pohon tidak hilang lagi (tanpa perlu refresh); saat menggambar batas atau mengukur, ketukan di atas bidang/pohon yang sudah ada kini menambah titik (bukan membuka info).</p><p><b>1.3.1</b> — perbaikan: titik pohon kembali tampil di atas bidang lahan; cetak peta PDF kini dengan <b>pratinjau</b> halaman sebelum diunduh.</p><p><b>1.3.0</b> — peta: info lengkap bidang saat diklik (luas, keliling, petani, kebun, jumlah pohon) &amp; tombol Zoom ke bidang / layer / foto udara; Data Pohon: pilih banyak sekaligus, hapus terpilih, geser posisi pohon di peta (seret atau panah per 0,2–5 m, cocok untuk foto udara); foto: ubah kategori/keterangan &amp; hapus foto salah unggah.</p><p><b>1.2.1</b> — perbaikan: peta tidak error bila ada laporan hama tanpa koordinat; kode pohon otomatis (grid tanam / impor SHP) melanjutkan nomor terbesar sehingga tidak bentrok; ekspor GeoJSON tanpa fitur kosong; siap pindah foto ke Supabase.</p><p><b>1.2.0</b> — impor/ekspor Shapefile (SHP) di peta, impor/ekspor Excel di semua tabel data, pratinjau grid tanam langsung di peta, perbaikan simpan grid &amp; unggah foto/video/PDF untuk Super Admin, label koordinat cetak peta tidak terpotong, tombol Tes koneksi AI.</p><p><b>1.1.0</b> — layer foto udara drone PMTiles (online URL &amp; offline file besar), ortho ikut tercetak di PDF, menu Mode Lapangan, tombol mengambang PWA dapat digeser/diciutkan/disembunyikan.</p><p><b>1.0.0</b> (' + esc(a.build) + ') — rilis awal: multi-tenant RBAC, survei GPS/GNSS/RTK, peta GIS, digital tree + QR, dokumentasi, operasional, panen, inventori, keuangan double-entry, AI assistant, cetak peta PDF, PWA offline.</p>' +
     '<h3>Komponen pihak ketiga</h3><ul class="tiny"><li>Leaflet 1.9.4 — BSD-2-Clause</li><li>jsPDF 2.5.1 — MIT</li><li>qrcode-generator 1.4.4 — MIT</li><li>jsQR 1.4.0 — Apache-2.0</li><li>PMTiles 4.5.0 (Protomaps) — BSD-3-Clause</li><li>Font Inter — SIL Open Font License 1.1</li><li>Data peta © OpenStreetMap contributors (ODbL); tiles OpenTopoMap (CC-BY-SA); citra © Esri & penyedia (sesuai ketentuan Esri)</li></ul>' +
     '<p class="tiny muted">Ikon antarmuka digambar khusus untuk aplikasi ini.</p></div></div>';
 } });

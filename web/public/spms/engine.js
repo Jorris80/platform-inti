@@ -108,7 +108,7 @@
  */
 var APP = {
   NAME: 'KebunRakyat SPMS',
-  VERSION: '1.3.4',
+  VERSION: '1.3.5',
   BUILD: '2026-12-02',
   SCHEMA_VERSION: 1,
   CELL_LIMIT: 45000,          // batas aman (< 50.000 karakter per sel)
@@ -1186,6 +1186,11 @@ function h_save(ctx, p) {
     row.version = (old ? num_(old.version) : 0) + 1;
     if (!old || ['approved', 'verified'].indexOf(old.status) >= 0) row.status = old ? 'qa_pending' : (row.status || 'draft');
     warnings = warnings.concat(overlapWarnings_(ctx, merged.id || '', g, row.org_id));
+  }
+  if (merged.variety_id && s.fields.some(function (f) { return f[0] === 'variety_id'; })) {   // varietas harus milik komoditas yang dipilih
+    var vr = Db.get('Varietas', merged.variety_id);
+    if (!vr || vr.deleted == 1) throw new Error('Varietas tidak ditemukan.');
+    if (merged.commodity_id && vr.commodity_id && vr.commodity_id !== merged.commodity_id) throw new Error('Varietas ' + vr.name + ' bukan varietas untuk komoditas yang dipilih.');
   }
   if (ent === 'Pohon' && merged.lat && merged.lng && merged.parcel_id) {
     var par = Db.get('Bidang', merged.parcel_id);
