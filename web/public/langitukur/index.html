@@ -2556,6 +2556,11 @@ function loadAll() {
   if (loading) return loading;
   var t0 = Date.now(), tabs = Object.keys(SCHEMA), done = 0;
   loading = rpcSb('lu_whoami', { p_org: null }).then(function (w) {
+    // akun tanpa baris di tabel pengguna LangitUkur (mis. Owner Platform Inti) → buat/tautkan dulu
+    return rpcSb('lu_me_ensure', { p_org: w.org.id }).then(function (r) {
+      return r === 'dibuat' || r === 'ditautkan' ? rpcSb('lu_whoami', { p_org: w.org.id }) : w;
+    }, function () { return w; });
+  }).then(function (w) {
     WHO = w; var org = w.org.id;
     progress('Memuat data… 0/' + tabs.length);
     return Promise.all([
