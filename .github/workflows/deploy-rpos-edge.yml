@@ -21,7 +21,7 @@ jobs:
         with:
           version: latest
       - name: Deploy rpos (Verify JWT = OFF)
-        run: supabase functions deploy rpos --no-verify-jwt --use-api --project-ref "$SUPABASE_PROJECT_REF"
+        run: supabase functions deploy rpos --no-verify-jwt --use-api --yes --project-ref "$SUPABASE_PROJECT_REF"
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           SUPABASE_PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
