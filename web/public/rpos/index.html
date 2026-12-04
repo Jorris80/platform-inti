@@ -584,10 +584,10 @@ body.sf-mode{background:var(--bg)}
 <div class="toast" id="toast"></div>
 <div id="print-area"></div>
 <!-- Retail POS versi Supabase (Platform Inti) — data dibaca dari Supabase, bukan Apps Script -->
-<script src="supabase.js?v=2a-20261204"></script>
-<script src="config.js?v=2a-20261204"></script>
-<script src="engine.js?v=2a-20261204"></script>
-<script src="supa-api.js?v=2a-20261204"></script>
+<script src="supabase.js?v=2b-20261204"></script>
+<script src="config.js?v=2b-20261204"></script>
+<script src="engine.js?v=2b-20261204"></script>
+<script src="supa-api.js?v=2b-20261204"></script>
 <script>
 /* ---- Mesin hitung (identik dengan Calc.gs di server) ---- */
 function RPOS_calcCart(cart, ctx) {
@@ -1150,7 +1150,7 @@ function renderAuth(mode, info) {
       '<button class="btn primary lg block">Buat & Masuk</button></form>';
   } else {
     body = '<div class="row" style="gap:12px">' + logoHtml() + '<div><h1>' + esc((info && info.storeName) || 'Retail POS Enterprise') + '</h1><div class="faint">Masuk untuk mulai berjualan</div></div></div>' +
-      (IS_SUPA ? '<div class="alert warn mt" style="font-size:12.5px">Versi Supabase · Tahap 2a — <b>hanya membaca data</b>. Berjualan & menyimpan tetap di aplikasi versi Google Sheets.</div>' : '') +
+      (IS_SUPA ? '<div class="alert mt" style="font-size:12.5px">Versi Supabase (Platform Inti) — masuk dengan <b>email</b> akun Platform Inti.</div>' : '') +
       '<form id="fLogin" class="col mt-lg"><label class="f">' + (IS_SUPA ? 'Email (akun Platform Inti)' : 'Username') + '<input class="input" name="username"' + (IS_SUPA ? ' type="email" inputmode="email"' : '') + ' autocapitalize="off" autocomplete="username" required autofocus></label>' +
       '<label class="f">Kata sandi<input class="input" type="password" name="password" autocomplete="current-password" required></label>' +
       '<button class="btn primary lg block">Masuk</button></form>' +
@@ -3994,6 +3994,7 @@ function attTileHtml(a, i, removable) {
 /** Kirim lampiran setelah pembayaran tercatat. Offline / jaringan putus → masuk antrean (berurutan setelah pembayarannya). */
 function uploadAttachments(payId, list, forceQueue) {
   var res = { sent: 0, queued: 0, failed: [] };
+  if (IS_SUPA && list.length) { toast('Bukti/lampiran belum bisa diunggah di versi Supabase (menyusul Tahap 3). Pembayarannya tetap tersimpan.', 'warn', 7000); return Promise.resolve(res); }
   return list.reduce(function (p, a) {
     return p.then(function () {
       var payload = { id: a.id, refType: 'DEBTPAY', refId: payId, name: a.name, mime: a.mime, size: a.size, data: a.data, thumb: a.thumb, source: a.source, ts: a.ts, userName: st.user.fullName };

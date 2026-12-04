@@ -1,5 +1,5 @@
 /* Mesin server Retail POS v1.5.1 (kode .gs asli) — dijalankan di browser; data diisi dari Supabase oleh supa-api.js.
- * JANGAN diedit tangan: dibangun ulang oleh build.py. Build 2a-20261204 */
+ * JANGAN diedit tangan: dibangun ulang oleh build.py. Build 2b-20261204 */
 /* Layanan Google Apps Script tiruan untuk browser (dipakai mesin Retail POS versi Supabase).
  * Tidak ada Spreadsheet di sini: lapisan data (Db.gs) diganti oleh mesin agar membaca data dari Supabase. */
 (function (G) {
@@ -42,13 +42,14 @@
   };
   G.PropertiesService = { getScriptProperties: function () { return Props; } };
 
-  var CACHE = {};
+  // Cache sementara; selama aksi tulis perubahan ditahan (PEND) dan baru berlaku setelah tersimpan di database
+  var CACHE = {}, PEND = null;
   var Cache = {
-    get: function (k) { var c = CACHE[k]; return c && c.e > Date.now() ? c.v : null; },
-    put: function (k, v, s) { CACHE[k] = { v: String(v), e: Date.now() + (s || 600) * 1000 }; },
+    get: function (k) { var c = PEND && (k in PEND) ? PEND[k] : CACHE[k]; return c && c.e > Date.now() ? c.v : null; },
+    put: function (k, v, s) { (PEND || CACHE)[k] = { v: String(v), e: Date.now() + (s || 600) * 1000 }; },
     getAll: function (ks) { var o = {}; ks.forEach(function (k) { var v = Cache.get(k); if (v !== null) o[k] = v; }); return o; },
     putAll: function (o, s) { for (var k in o) Cache.put(k, o[k], s); },
-    remove: function (k) { delete CACHE[k]; }, removeAll: function (ks) { ks.forEach(function (k) { delete CACHE[k]; }); }
+    remove: function (k) { if (PEND) PEND[k] = null; else delete CACHE[k]; }, removeAll: function (ks) { ks.forEach(function (k) { Cache.remove(k); }); }
   };
   G.CacheService = { getScriptCache: function () { return Cache; } };
   G.LockService = { getScriptLock: function () { return { tryLock: function () { return true; }, waitLock: function () {}, releaseLock: function () {}, hasLock: function () { return true; } }; } };
@@ -120,7 +121,10 @@
   G.HtmlService = { XFrameOptionsMode: { ALLOWALL: 1 }, createHtmlOutput: function () { throw notHere('Halaman Apps Script'); }, createHtmlOutputFromFile: function () { throw notHere('Halaman Apps Script'); } };
   G.ContentService = { MimeType: { JSON: 1 }, createTextOutput: function (s) { return { s: s, setMimeType: function () { return this; } }; } };
   G.Logger = { log: function () {} };
-  G.__RPOS_SHIM = { PROPS: PROPS, CACHE: CACHE, formatDate: formatDate };
+  G.__RPOS_SHIM = { PROPS: PROPS, CACHE: CACHE, formatDate: formatDate,
+    begin: function () { PEND = {}; },
+    commit: function () { if (PEND) for (var k in PEND) { if (PEND[k]) CACHE[k] = PEND[k]; else delete CACHE[k]; } PEND = null; },
+    rollback: function () { PEND = null; } };
 })(typeof window !== 'undefined' ? window : globalThis);
 
 (function () {
@@ -5341,7 +5345,7 @@ function rposMenuArchive() {
 
 
 /* =====================================================================
- * PENGGANTI LAPISAN DATA (Db.gs) — versi Supabase, Tahap 2a (baca saja)
+ * PENGGANTI LAPISAN DATA (Db.gs) — versi Supabase, Tahap 2b (baca + tulis)
  * Deklarasi fungsi di bawah menimpa fungsi bernama sama dari berkas .gs di atas.
  * Data tiap "lembar" diisi oleh supa-api.js dari tabel Supabase (sudah dijaga RLS).
  * ===================================================================== */
@@ -5350,7 +5354,11 @@ var RPOS_NEED = null;         // lembar yang diminta tetapi belum dimuat
 var RPOS_USED = {};           // lembar yang dibaca selama satu aksi (agar dimuat lebih dulu lain kali)
 var RPOS_ME_ROW = null;       // baris "Users" milik pengguna yang sedang login
 var RPOS_LIC_OVERRIDE = null; // lisensi dari Supabase (rpos_license)
-var RPOS_READ_ONLY_MSG = 'Versi Supabase masih tahap 2a (hanya membaca data). Menyimpan, menjual & mengubah data dilakukan di aplikasi versi Google Sheets sampai Tahap 2b dipasang.';
+var RPOS_READ_ONLY_MSG = 'Aksi ini hanya membaca data.';
+var RPOS_WRITE = false;       // aksi tulis sedang berjalan (perubahan direkam, bukan ditulis ke Sheets)
+var RPOS_OPS = [];            // perubahan satu aksi, dikirim sekaligus ke rpos_apply()
+var RPOS_INS = {}, RPOS_UPD = {}, RPOS_DELR = {}, RPOS_SEQ = 0;
+var RPOS_PIN_CACHE = {};      // PIN → supervisor (dicocokkan di server oleh rpos_pin_check sebelum aksi dijalankan)
 
 function rposNeedSheet_(name) { RPOS_NEED = name; var e = new Error('NEED:' + name); e.rposNeed = name; return e; }
 function rposReadOnly_() { var e = new Error(RPOS_READ_ONLY_MSG); e.rposReadOnly = true; return e; }
@@ -5367,9 +5375,17 @@ function rposRows_(name) {
   if (RPOS_MEMO[key]) return RPOS_MEMO[key];
   var src = RPOS_STORE[name];
   if (!src) throw rposNeedSheet_(name);
-  // salinan per eksekusi: perubahan sementara di memori tidak mengotori data yang dimuat
-  var out = new Array(src.length);
-  for (var i = 0; i < src.length; i++) { var o = {}, s = src[i]; for (var k in s) o[k] = s[k]; o._r = i + 2; out[i] = o; }
+  // salinan per eksekusi: perubahan sementara di memori tidak mengotori data yang dimuat.
+  // Bila memo dibuang di tengah aksi tulis, perubahan yang sudah direkam ikut disusun ulang (seperti membaca ulang Sheets).
+  var up = RPOS_UPD[name] || {}, del = RPOS_DELR[name] || {}, ins = RPOS_INS[name] || {};
+  var out = [];
+  for (var i = 0; i < src.length; i++) {
+    var r = i + 2;
+    if (del[r]) continue;
+    if (up[r]) { out.push(up[r].obj); continue; }
+    var o = {}, s = src[i]; for (var k in s) o[k] = s[k]; o._r = r; out.push(o);
+  }
+  Object.keys(ins).forEach(function (r) { if (ins[r].t === 'ins') out.push(ins[r].obj); });
   RPOS_MEMO[key] = out;
   return out;
 }
@@ -5382,15 +5398,89 @@ function rposRecentRows_(name, keepFn, stopFn) {
   }
   return out.reverse();
 }
-function rposInsert_(name, objs) { if (name === 'AuditLog') return objs; throw rposReadOnly_(); }
-function rposUpdate_() { throw rposReadOnly_(); }
-function rposUpdateMany_(name, objs) { if (!objs || !objs.length) return; throw rposReadOnly_(); }
-function rposDeleteRow_() { throw rposReadOnly_(); }
+function rposInsert_(name, objs) {
+  if (!objs) return;
+  if (!Array.isArray(objs)) objs = [objs];
+  if (!objs.length) return;
+  if (!RPOS_WRITE) { if (name === 'AuditLog') return objs; throw rposReadOnly_(); }
+  if (!RPOS_SCHEMA[name] || name === 'Users' || name === 'Settings') throw new Error('Data ' + name + ' diubah lewat menu Pengaturan (Tahap 2c).');
+  var memo = RPOS_MEMO['__rows_' + name];
+  objs.forEach(function (o) {
+    o._r = 1000000000 + (RPOS_SEQ++);
+    var op = { t: 'ins', e: name, obj: o };
+    RPOS_OPS.push(op); (RPOS_INS[name] = RPOS_INS[name] || {})[o._r] = op;
+    if (memo) memo.push(o);
+  });
+  return objs;
+}
+function rposSrcRow_(name, r) { var src = RPOS_STORE[name]; return src && r >= 2 && r - 2 < src.length ? src[r - 2] : null; }
+function rposRecUpd_(name, obj) {
+  if (!obj || !obj._r) throw new Error('Baris tidak valid untuk diperbarui (' + name + ')');
+  if (!RPOS_WRITE) throw rposReadOnly_();
+  if (name === 'Users' || name === 'Settings') throw new Error('Data ' + name + ' diubah lewat menu Pengaturan (Tahap 2c).');
+  var ins = RPOS_INS[name] && RPOS_INS[name][obj._r];
+  if (ins) { ins.obj = obj; return obj; }
+  var up = RPOS_UPD[name] && RPOS_UPD[name][obj._r];
+  if (up) { up.obj = obj; return obj; }
+  var src = rposSrcRow_(name, obj._r);
+  if (!src || !src.__k) throw new Error('Baris ' + name + ' tidak dikenal. Muat ulang halaman lalu coba lagi.');
+  up = { t: 'upd', e: name, obj: obj, k: src.__k, rv: src.__rv, at: obj._r };
+  RPOS_OPS.push(up); (RPOS_UPD[name] = RPOS_UPD[name] || {})[obj._r] = up;
+  return obj;
+}
+function rposUpdate_(name, obj) { return rposRecUpd_(name, obj); }
+function rposUpdateMany_(name, objs) { (objs || []).forEach(function (o) { rposRecUpd_(name, o); }); }
+function rposDeleteRow_(name, obj) {
+  if (!RPOS_WRITE) throw rposReadOnly_();
+  var ins = RPOS_INS[name] && RPOS_INS[name][obj._r];
+  if (ins) { ins.t = 'skip'; delete RPOS_INS[name][obj._r]; }
+  else {
+    var src = rposSrcRow_(name, obj._r);
+    if (!src || !src.__k) throw new Error('Baris ' + name + ' tidak dikenal. Muat ulang halaman lalu coba lagi.');
+    var up = RPOS_UPD[name] && RPOS_UPD[name][obj._r];
+    if (up) { up.t = 'skip'; delete RPOS_UPD[name][obj._r]; }
+    RPOS_OPS.push({ t: 'del', e: name, k: src.__k, rv: src.__rv, at: obj._r });
+    (RPOS_DELR[name] = RPOS_DELR[name] || {})[obj._r] = 1;
+  }
+  delete RPOS_MEMO['__rows_' + name];
+}
 function rposPutChunks_() { throw rposReadOnly_(); }
 function rposDeleteChunks_() { }
 function rposGetChunks_() { return ''; }
 function rposWithLock_(fn) { return fn(); }
-function rposFlushAudit_() { RPOS_AUDIT_BUF = []; }   // Tahap 2a: catatan audit tidak ditulis
+/** catatan audit ikut paket aksi tulis; rantai hash (prevHash/hash) disusun di server */
+function rposFlushAudit_() {
+  var buf = RPOS_AUDIT_BUF; RPOS_AUDIT_BUF = [];
+  if (!RPOS_WRITE) return;
+  buf.forEach(function (e) { RPOS_OPS.push({ t: 'audit', e: 'AuditLog', obj: e }); });
+}
+/** PIN supervisor: hasil pencocokan server (rpos_pin_check) yang disiapkan sebelum aksi berjalan */
+function rposMatchPin_(pin, outletId) {
+  pin = String(pin || '').trim();
+  if (!/^\d{4,8}$/.test(pin)) return null;
+  var hit = RPOS_PIN_CACHE[pin + '|' + (outletId || '')];
+  if (hit === undefined) {
+    var any = RPOS_PIN_CACHE[pin + '|'];   // PIN tanpa outlet di data aksi: cek cakupan outlet supervisor di sini
+    if (any && (!outletId || String(any.outletIds) === '*' || String(any.outletIds).split(',').indexOf(String(outletId)) >= 0)) hit = any;
+  }
+  return hit || null;
+}
+/** ubah rekaman perubahan menjadi paket untuk rpos_apply (hanya kolom lembar, nilai apa adanya) */
+function rposTakeOps_() {
+  var out = [];
+  RPOS_OPS.forEach(function (op) {
+    if (op.t === 'skip') return;
+    var o = { t: op.t, e: op.e };
+    if (op.k) { o.k = op.k; o.rv = op.rv; o.at = op.at; }
+    if (op.obj) {
+      var row = {};
+      (RPOS_SCHEMA[op.e] || []).forEach(function (c) { if (op.obj[c] !== undefined) row[c] = op.obj[c]; });
+      o.row = row;
+    }
+    out.push(o);
+  });
+  return out;
+}
 
 /* ---------- Sesi: pengguna diambil dari Supabase Auth, bukan token GAS ---------- */
 function rposAuthUser_() {
@@ -5426,6 +5516,7 @@ function rposLicenseActivate_() { throw new Error('Lisensi versi Supabase diatur
 /* ---------- Antarmuka untuk supa-api.js ---------- */
 function rposEngineReset_() {
   RPOS_MEMO = {}; RPOS_HDR = {}; RPOS_NEED = null; RPOS_USED = {};
+  RPOS_OPS = []; RPOS_INS = {}; RPOS_UPD = {}; RPOS_DELR = {}; RPOS_SEQ = 0;
   RPOS_AUDIT_BUF = []; RPOS_STOCK_DIRTY = {}; RPOS_LEDGER_BUF = []; RPOS_JOURNAL_BUF = [];
 }
 function rposEngineRun_(fn) {
@@ -5442,14 +5533,26 @@ window.RposEngine = {
   VERSION: RPOS_VERSION, SCHEMA: RPOS_SCHEMA, SECRET_SETTINGS: RPOS_SECRET_SETTINGS, DEFAULT_SETTINGS: RPOS_DEFAULT_SETTINGS, TIERS: RPOS_TIERS,
   routes: function () { return rposRoutes_(); },
   /** jalankan satu aksi seperti rposHandle_; hasil {ok,data} | {ok:false,error,code} | {ok:false,need:'Lembar'} */
-  handle: function (action, payload) {
-    var r = rposEngineRun_(function () {
-      var fn = rposRoutes_()[action];
-      if (!fn) throw new Error('Aksi tidak dikenal: ' + action);
-      return fn(rposAuthUser_(), payload || {});
-    });
-    return r;
+  handle: function (action, payload, write) {
+    RPOS_WRITE = !!write;
+    if (write) __RPOS_SHIM.begin(); else __RPOS_SHIM.rollback();   // setiap percobaan mulai bersih
+    try {
+      var r = rposEngineRun_(function () {
+        var fn = rposRoutes_()[action];
+        if (!fn) throw new Error('Aksi tidak dikenal: ' + action);
+        var d = fn(rposAuthUser_(), payload || {});
+        // sama dengan rposHandle_: stok, kartu stok, jurnal & audit ditulis di akhir aksi
+        rposFlushStock_(); rposFlushJournal_(); rposFlushAudit_();
+        return d;
+      });
+      r.ops = r.ok ? rposTakeOps_() : [];
+      return r;
+    } finally { RPOS_WRITE = false; RPOS_OPS = []; RPOS_INS = {}; RPOS_UPD = {}; RPOS_DELR = {}; }
   },
+  commit: function () { __RPOS_SHIM.commit(); },
+  rollback: function () { __RPOS_SHIM.rollback(); },
+  setPins: function (m) { RPOS_PIN_CACHE = m || {}; },
+  setProp: function (k, v) { var P = PropertiesService.getScriptProperties(); if (v) P.setProperty(k, v); else P.deleteProperty(k); },
   run: function (fn) { return rposEngineRun_(fn); },
   publicUser: function () { return rposPublicUser_(rposAuthUser_()); },
   setStore: function (name, rows) { RPOS_STORE[name] = rows; },
