@@ -108,8 +108,8 @@
  */
 var APP = {
   NAME: 'KebunRakyat SPMS',
-  VERSION: '1.3.5',
-  BUILD: '2026-12-02',
+  VERSION: '1.3.6',
+  BUILD: '2026-12-04',
   SCHEMA_VERSION: 1,
   CELL_LIMIT: 45000,          // batas aman (< 50.000 karakter per sel)
   SS_CELL_LIMIT: 20000000,    // batas 20 juta sel per spreadsheet (Google, GA 10 Sep 2026; dulu 10 juta)
@@ -192,7 +192,7 @@ var SCHEMA = {
       ['replaced_by','Diganti Oleh','text',0,0],['notes','Catatan','text',0,0]] },
   EventPohon: { label: 'Riwayat Pohon', module: 'tree', scope: 'org', icon: 'tree', hidden: 1,
     fields: [['tree_id','Pohon','ref:Pohon',1,1],['type','Jenis','sel:Penanaman|Observasi|Pemeliharaan|Panen|Sakit|Mati|Ditebang|Diganti|Replanting|Lainnya',1,1],
-      ['date','Tanggal','date',1,1],['description','Keterangan','textarea',0,1],['health','Kesehatan','text',0,0],
+      ['date','Tanggal','date',1,1],['description','Keterangan','textarea',0,1],['health','Kondisi pohon sekarang','sel:Sehat|Gejala Ringan|Sakit|Kritis',0,1],
       ['height_m','Tinggi (m)','num',0,0]] },
   Media: { label: 'Dokumentasi', module: 'media', scope: 'org', icon: 'photo',
     fields: [['entity','Objek','text',1,1],['entity_id','ID Objek','text',1,0],
@@ -1214,6 +1214,12 @@ function h_save(ctx, p) {
   if (ent === 'Pohon' && isNew) Db.insert('EventPohon', { id: uid_(), org_id: saved.org_id, tree_id: saved.id, type: 'Penanaman', date: saved.planting_date || fmtDate_(new Date()), description: 'Registrasi pohon', created_by: ctx.user.id, created_at: nowIso_() });
   if (ent === 'Pohon' && old && old.health !== saved.health && saved.health) Db.insert('EventPohon', { id: uid_(), org_id: saved.org_id, tree_id: saved.id, type: 'Observasi', date: fmtDate_(new Date()), description: 'Kesehatan: ' + (old.health || '-') + ' → ' + saved.health, health: saved.health, created_by: ctx.user.id, created_at: nowIso_() });
   if (ent === 'Pohon' && old && old.status !== saved.status && ['Mati', 'Ditebang'].indexOf(saved.status) >= 0) Db.insert('EventPohon', { id: uid_(), org_id: saved.org_id, tree_id: saved.id, type: saved.status, date: fmtDate_(new Date()), description: 'Status pohon menjadi ' + saved.status + (d._reason ? '. ' + d._reason : ''), created_by: ctx.user.id, created_at: nowIso_() });
+  if (ent === 'EventPohon' && saved.tree_id) {   // riwayat ikut memperbarui kondisi pohon → warna titik di peta berubah
+    var tr = Db.get('Pohon', saved.tree_id), tp = {}, hl = saved.health || (saved.type === 'Sakit' ? 'Sakit' : '');
+    if (tr && hl && tr.health !== hl && (isNew || !old || old.health !== saved.health)) tp.health = hl;
+    if (tr && (saved.type === 'Mati' || saved.type === 'Ditebang') && tr.status !== saved.type && isNew) tp.status = saved.type;
+    if (tr && Object.keys(tp).length) { tp.updated_at = nowIso_(); Db.update('Pohon', tr.id, tp); }
+  }
   if (ent === 'Pemupukan') syncFertStock_(ctx, saved);
   if (ent === 'Panen') autoJournalHarvest_(ctx, saved, isNew);
   audit_(ctx, isNew ? 'create' : 'update', ent, saved.id, isNew ? '' : JSON.stringify(diff_(old, saved)).slice(0, 1500));
