@@ -1,0 +1,3 @@
+# Potongan config.toml Supabase CLI untuk Edge Function Retail POS
+[functions.rpos]
+verify_jwt = false

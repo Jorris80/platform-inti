@@ -1,22 +1,6 @@
--- =====================================================================
--- RETAIL POS — TAHAP 2b: kasir & menyimpan data ke Supabase
--- Jalankan SETELAH Tahap 1 (berkas 1 & 2) dan Tahap 2a (berkas 3). Aman dijalankan ulang.
---
--- Cara kerja:
---   Aplikasi menjalankan aturan bisnis Retail POS ASLI (harga, promo, PPN, stok, shift, jurnal,
---   hutang-piutang, audit) lalu mengirim SEMUA perubahan satu aksi dalam satu paket ke rpos_apply().
---   rpos_apply():
---     1. memeriksa izin UTAMA aksi itu (sama dengan rposRequire_ versi GAS), fitur paket & lisensi aktif,
---     2. hanya menerima tabel yang memang ditulis aksi itu,
---     3. memeriksa outlet SETIAP baris (kasir outlet A tidak bisa menulis ke outlet B),
---     4. menolak bila data sudah diubah perangkat lain sejak dibaca (versi baris "rv") —
---        aplikasi lalu memuat ulang & mengulang aksinya otomatis, jadi stok tidak pernah "tertimpa",
---     5. menyusun rantai hash log audit DI SERVER (urut, tidak bercabang walau banyak kasir),
---     6. memeriksa setiap jurnal seimbang (debit = kredit),
---     7. semua-atau-tidak-sama-sekali (satu transaksi) + anti-dobel untuk sinkron offline (op_id).
---   rpos_pin_check(): PIN supervisor dicocokkan di server (hash PIN tidak pernah dikirim ke browser),
---     dibatasi 5 kali salah per 5 menit.
--- =====================================================================
+-- RETAIL POS — TAHAP 2b (versi Tahap 3): menyimpan data lewat rpos_apply / rpos_apply_srv
+
+-- ===================== BAGIAN A · TAHAP 2b (diperbarui) =====================
 
 do $$ begin
   if to_regprocedure('public.rpos_whoami(uuid)') is null then
@@ -75,11 +59,13 @@ create table if not exists public.rpos_actions (
   tables   text[] not null,
   del      text[] not null default '{}'
 );
+alter table public.rpos_actions add column if not exists srv boolean not null default false;
 alter table public.rpos_actions enable row level security;
 revoke all on public.rpos_actions from anon, authenticated;
 
 delete from public.rpos_actions;
-insert into public.rpos_actions (action, perms, feature, tables, del) values
+insert into public.rpos_actions (action, perms, feature, tables, del, srv)
+select action, perms::text[], feature, tables::text[], del::text[], false from (values
   -- antrean kasir (sinkron offline), satu operasi = satu transaksi
   ('sync:sale',        '{pos.sell}', null, '{Sales,SaleItems,Stock,StockLedger,Shifts,Counters,Customers,Debts,Journals}', '{}'),
   ('sync:shift.open',  '{pos.sell}', null, '{Shifts}', '{}'),
@@ -127,7 +113,37 @@ insert into public.rpos_actions (action, perms, feature, tables, del) values
   ('shop.settings',    '{settings.manage}', 'shop', '{Settings}', '{}'),
   -- catatan audit saja (otorisasi PIN, catatan manual, akses ditolak)
   ('pin.verify',       '{pos.sell,pos.approve,sales.void,stock.adjust,customer.manage,ar.collect,shop.fulfil}', null, '{}', '{}'),
-  ('audit.note',       '{audit.view}', null, '{}', '{}');
+  ('audit.note',       '{audit.view}', null, '{}', '{}'),
+  -- Tahap 3: foto & lampiran (Supabase Storage)
+  ('photos.save',      '{catalog.manage}', null, '{Photos,Products}', '{Photos}'),
+  ('outlets.photoSave','{org.manage}', null, '{OutletPhotos}', '{}'),
+  ('outlets.photoDelete','{org.manage}', null, '{OutletPhotos}', '{OutletPhotos}'),
+  ('outlets.photoOrder','{org.manage}', null, '{OutletPhotos}', '{}'),
+  ('attach.save',      '{ar.collect,debt.manage,shop.manage}', null, '{Attachments}', '{}'),
+  ('shop.order',       '{shop.view,shop.fulfil,shop.manage}', 'shop', '{ShopChats}', '{}'),   -- membuka pesanan menandai chat pembeli terbaca
+  ('sync:attach',      '{ar.collect,debt.manage,shop.manage}', null, '{Attachments}', '{}'),
+  ('attach.delete',    '{ar.collect,debt.manage,shop.manage}', null, '{Attachments}', '{Attachments}'),
+  -- Tahap 3: layanan luar (dijalankan Edge Function atas nama pengguna yang login)
+  ('report.sendWa',    '{report.sales}', 'wa', '{}', '{}'),
+  ('mp.save',          '{market.manage}', 'marketplace', '{Settings}', '{}'),
+  ('mp.auth',          '{market.manage}', 'marketplace', '{Settings}', '{}'),
+  ('mp.import',        '{shop.manage}', 'marketplace', '{ShopOrders,Sales,SaleItems,Returns,Stock,StockLedger,Counters,Journals,Customers,Settings}', '{}'),
+  ('mp.sync',          '{shop.manage}', 'marketplace', '{ShopOrders,Sales,SaleItems,Returns,Stock,StockLedger,Counters,Journals,Customers,Settings}', '{}')
+) v(action, perms, feature, tables, del);
+
+-- Tahap 3: toko online publik & tugas terjadwal — HANYA lewat rpos_apply_srv (Edge Function)
+insert into public.rpos_actions (action, perms, feature, tables, del, srv) values
+  ('pub.checkout', '{}', 'shop', '{ShopOrders,Customers,Counters,ShopVouchers,ShopAffiliates,ShopChats,Stock,StockLedger}', '{}', true),
+  ('pub.order',    '{}', 'shop', '{ShopOrders,ShopChats,Customers,Counters,Stock,StockLedger,Journals,Sales,SaleItems,ShopVouchers,ShopAffiliates}', '{}', true),
+  ('pub.cancel',   '{}', 'shop', '{ShopOrders,ShopChats,Stock,StockLedger,ShopVouchers,ShopAffiliates}', '{}', true),
+  ('pub.payProof', '{}', 'shop', '{ShopOrders,Attachments,ShopChats}', '{}', true),
+  ('pub.chat',     '{}', 'shop', '{ShopChats}', '{}', true),
+  ('pub.ticket',   '{}', 'shop', '{ShopTickets,ShopChats,Attachments,Counters}', '{}', true),
+  ('pub.review',   '{}', 'shop', '{ShopReviews}', '{}', true),
+  ('pub.aff',      '{}', 'shop', '{ShopAffiliates}', '{}', true),
+  ('pub.other',    '{}', 'shop', '{ShopOrders,ShopChats,Customers,Counters,ShopVouchers,ShopAffiliates}', '{}', true),
+  ('job.daily',    '{}', null, '{Settings}', '{}', true),
+  ('job.shop',     '{}', null, '{ShopOrders,ShopChats,Customers,Counters,Stock,StockLedger,Journals,Sales,SaleItems,Returns,ShopVouchers,ShopAffiliates,Settings}', '{}', true);
 
 -- ---------------------------------------------------------------------
 -- 3. Anti-dobel, kepala rantai audit, "sudah memakai Supabase", percobaan PIN
@@ -278,13 +294,14 @@ revoke execute on function public.rpos_audit_append(uuid, jsonb) from public, an
 create or replace function public.rpos_row_scope_ok(p_ctx jsonb, p_org uuid, p_oc text, p_row jsonb, p_perms text[])
 returns boolean language sql immutable as $$
   select case
-    when p_oc is null then true
+    when p_ctx is null or p_oc is null then true          -- dijalankan server (toko online / tugas terjadwal): cakupan outlet tidak berlaku
     when p_oc = 'TRF' then public.rpos_chk(p_ctx, p_org, p_row ->> 'from_outlet', p_perms, true)
                         or public.rpos_chk(p_ctx, p_org, p_row ->> 'to_outlet', p_perms, true)
     else public.rpos_chk(p_ctx, p_org, nullif(p_row ->> p_oc, ''), p_perms, true) end;
 $$;
 
-create or replace function public.rpos_apply(p_org uuid, p_action text, p_ops jsonb, p_op_id text default null, p_result jsonb default null)
+-- inti penulisan (tidak bisa dipanggil langsung): p_srv = dijalankan Edge Function "rpos" dengan kunci server
+create or replace function public.rpos_apply_x(p_org uuid, p_action text, p_ops jsonb, p_op_id text, p_result jsonb, p_srv boolean)
 returns jsonb language plpgsql security definer set search_path = public, extensions as $$
 declare
   v_uid uuid := auth.uid(); v_ctx jsonb; c jsonb; a record; e record; o jsonb; v_t text; v_ent text; r jsonb; v_row jsonb;
@@ -292,9 +309,13 @@ declare
   v_out jsonb := '[]'::jsonb; v_aud jsonb := '[]'::jsonb; v_i int := -1; v_lic jsonb;
   v_jids text[] := '{}'; v_bal record; v_key text; v_val text;
 begin
-  if v_uid is null then raise exception 'Sesi berakhir. Silakan login kembali.' using hint = 'UNAUTHENTICATED'; end if;
-  v_ctx := public.rpos_ctx(); c := v_ctx -> (p_org::text);
-  if c is null then raise exception 'Bukan anggota organisasi ini.' using hint = 'FORBIDDEN'; end if;
+  if p_srv then
+    v_uid := '00000000-0000-0000-0000-000000000000';
+  else
+    if v_uid is null then raise exception 'Sesi berakhir. Silakan login kembali.' using hint = 'UNAUTHENTICATED'; end if;
+    v_ctx := public.rpos_ctx(); c := v_ctx -> (p_org::text);
+    if c is null then raise exception 'Bukan anggota organisasi ini.' using hint = 'FORBIDDEN'; end if;
+  end if;
   if jsonb_typeof(p_ops) <> 'array' or jsonb_array_length(p_ops) = 0 then raise exception 'Tidak ada perubahan.' using hint = 'VALIDATION'; end if;
   if jsonb_array_length(p_ops) > 5000 then raise exception 'Terlalu banyak perubahan dalam satu aksi (maks 5000).' using hint = 'VALIDATION'; end if;
 
@@ -303,12 +324,16 @@ begin
     if found then return jsonb_build_object('ok', true, 'dup', true, 'result', v_prev); end if;
   end if;
 
-  if not coalesce((c ->> 'l')::boolean, false) then
+  if (p_srv and not coalesce((public.rpos_license(p_org) ->> 'active')::boolean, false))
+     or (not p_srv and not coalesce((c ->> 'l')::boolean, false)) then
     raise exception 'Lisensi Retail POS organisasi ini tidak aktif / sudah berakhir. Data tetap bisa dilihat, tetapi tidak bisa diubah.' using hint = 'READ_ONLY';
   end if;
   select * into a from rpos_actions where action = p_action;
   if not found then raise exception 'Aksi tulis tidak dikenal: %', p_action using hint = 'VALIDATION'; end if;
-  if not ((c -> 'p') ?| a.perms) then
+  if p_srv <> coalesce(a.srv, false) then
+    raise exception 'Aksi % tidak boleh dijalankan dengan cara ini.', p_action using hint = 'FORBIDDEN';
+  end if;
+  if not p_srv and not ((c -> 'p') ?| a.perms) then
     raise exception 'Akses ditolak: peran % tidak memiliki izin untuk %.', c ->> 'r', p_action using hint = 'FORBIDDEN';
   end if;
   if a.feature is not null then
@@ -429,14 +454,30 @@ begin
     raise exception 'Jurnal tidak seimbang (selisih %) untuk % %.', v_bal.diff, v_bal.ref_type, v_bal.ref_id using hint = 'VALIDATION';
   end loop;
 
-  insert into rpos_live (org_id, by_user) values (p_org, v_uid) on conflict (org_id) do nothing;
+  insert into rpos_live (org_id, by_user) values (p_org, nullif(v_uid, '00000000-0000-0000-0000-000000000000'::uuid)) on conflict (org_id) do nothing;
   if p_op_id is not null then
     insert into rpos_sync_ops (user_id, op_id, org_id, action, result) values (v_uid, p_op_id, p_org, p_action, p_result)
     on conflict (user_id, op_id) do nothing;
   end if;
   return jsonb_build_object('ok', true, 'rows', v_out, 'audit', v_aud);
 end $$;
+revoke execute on function public.rpos_apply_x(uuid, text, jsonb, text, jsonb, boolean) from public, anon, authenticated;
+
+-- dari aplikasi (pengguna login)
+drop function if exists public.rpos_apply(uuid, text, jsonb, text, jsonb);
+create or replace function public.rpos_apply(p_org uuid, p_action text, p_ops jsonb, p_op_id text default null, p_result jsonb default null)
+returns jsonb language sql security definer set search_path = public as $$
+  select public.rpos_apply_x(p_org, p_action, p_ops, p_op_id, p_result, false);
+$$;
 revoke execute on function public.rpos_apply(uuid, text, jsonb, text, jsonb) from public, anon;
 grant execute on function public.rpos_apply(uuid, text, jsonb, text, jsonb) to authenticated;
 
-notify pgrst, 'reload schema';
+-- dari Edge Function "rpos" (kunci server): toko online publik & tugas terjadwal. Tidak bisa dipanggil dari browser.
+create or replace function public.rpos_apply_srv(p_org uuid, p_action text, p_ops jsonb, p_op_id text default null)
+returns jsonb language sql security definer set search_path = public as $$
+  select public.rpos_apply_x(p_org, p_action, p_ops, p_op_id, null, true);
+$$;
+revoke execute on function public.rpos_apply_srv(uuid, text, jsonb, text) from public, anon, authenticated;
+grant execute on function public.rpos_apply_srv(uuid, text, jsonb, text) to service_role;
+
+

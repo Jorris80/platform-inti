@@ -1,5 +1,5 @@
 /* Mesin server Retail POS v1.5.1 (kode .gs asli) — dijalankan di browser; data diisi dari Supabase oleh supa-api.js.
- * JANGAN diedit tangan: dibangun ulang oleh build.py. Build 2c-20261204 */
+ * JANGAN diedit tangan: dibangun ulang oleh build.py. Build 3-20261204 */
 /* Layanan Google Apps Script tiruan untuk browser (dipakai mesin Retail POS versi Supabase).
  * Tidak ada Spreadsheet di sini: lapisan data (Db.gs) diganti oleh mesin agar membaca data dari Supabase. */
 (function (G) {
@@ -102,15 +102,84 @@
     base64DecodeWebSafe: function (s) { return signedBytes(b64d(String(s).replace(/-/g, '+').replace(/_/g, '/'))); },
     newBlob: blob, sleep: function () {}
   };
-  var driveMsg = 'Berkas asli (foto ukuran penuh / lampiran) masih tersimpan di Google Drive dan baru bisa dibuka di versi Supabase setelah Tahap 3. Gambar kecil tetap tampil.';
+  // ---- Tahap 3: berkas (Supabase Storage) & layanan luar (fetch) lewat "putar ulang" ----
+  // Kode .gs memanggil Drive/UrlFetch secara SINKRON. Di sini panggilan pertama mencatat kebutuhan
+  // (fileNeed / fetchNeed) lalu berhenti; supa-api mengambil datanya (async) dan menjalankan ulang aksi.
+  // defer(url): panggilan "kirim saja" (WhatsApp Fonnte) ditunda sampai data aksi tersimpan (diisi supa-api di server)
+  var IO = { org: '', appUrl: '', defer: null, fetchCache: [], fetchIdx: 0, fetchNeed: null, files: {}, fileNeed: null, uploads: [], trash: [], html: null, mail: [], deferred: [] };
+  IO.reset = function () { IO.fetchIdx = 0; IO.fetchNeed = null; IO.fileNeed = null; IO.uploads = []; IO.trash = []; IO.html = null; IO.mail = []; IO.deferred = []; };
+  IO.clear = function () { IO.reset(); IO.fetchCache = []; };
+  G.__RPOS_IO = IO;
+  var driveMsg = 'Berkas ini masih tersimpan di Google Drive (data lama). Jalankan pemindahan foto & lampiran (10_PindahFoto.gs) agar bisa dibuka di versi Supabase.';
+  var KIND = { 'Retail POS - Foto Produk': 'foto', 'Retail POS - Bukti Pembayaran': 'lampiran' };
+  function fileHandle(id) {
+    var isSb = /^sb:/.test(id);
+    return {
+      getId: function () { return id; }, getUrl: function () { return ''; }, getName: function () { return String(id).split('/').pop(); },
+      setTrashed: function (t) { if (t !== false && isSb) IO.trash.push(id.slice(3)); return this; },
+      setSharing: function () { return this; },
+      getBlob: function () {
+        if (!isSb) throw new Error(driveMsg);
+        var f = IO.files[id];
+        if (!f) { IO.fileNeed = id; throw new Error('NEED_FILE:' + id); }
+        return blob(b64d(f.b64), f.mime, this.getName());
+      },
+      makeCopy: function () { throw notHere('Salinan berkas'); }
+    };
+  }
+  function folder(kind) {
+    return {
+      getId: function () { return 'sb-folder:' + kind; }, getName: function () { return kind; },
+      createFile: function (b) {
+        var name = String(b.getName() || 'berkas').replace(/[^A-Za-z0-9._-]+/g, '-').slice(-60);
+        var path = (IO.org || 'tanpa-org') + '/' + kind + '/' + G.Utilities.getUuid().replace(/-/g, '').slice(0, 16) + '-' + name;
+        var b64 = b64e(toBytes(b.getBytes()));
+        IO.uploads.push({ path: path, b64: b64, mime: b.getContentType() });
+        IO.files['sb:' + path] = { b64: b64, mime: b.getContentType() };
+        return fileHandle('sb:' + path);
+      }
+    };
+  }
   G.DriveApp = {
-    getFileById: function () { throw new Error(driveMsg); }, getFolderById: function () { throw new Error(driveMsg); },
-    createFolder: function () { throw new Error(driveMsg); }, getRootFolder: function () { throw new Error(driveMsg); }
+    getFileById: function (id) { return fileHandle(String(id || '')); },
+    getFolderById: function (id) { var m = /^sb-folder:(\w+)$/.exec(String(id)); if (!m) throw new Error('Folder lama di Google Drive'); return folder(m[1]); },
+    createFolder: function (name) { return folder(KIND[name] || 'berkas'); },
+    getRootFolder: function () { return folder('berkas'); }
   };
-  G.UrlFetchApp = { fetch: function () { throw notHere('Koneksi ke layanan luar (WhatsApp, ongkir, pembayaran, marketplace)'); } };
-  G.MailApp = { sendEmail: function () { throw notHere('Kirim email'); } };
+  function fetchOpts(o) {
+    o = o || {};
+    var x = { method: String(o.method || 'get').toUpperCase(), headers: Object.assign({}, o.headers || {}) };
+    if (o.payload !== undefined && o.payload !== null) {
+      if (typeof o.payload === 'string') { x.body = o.payload; if (o.contentType) x.headers['Content-Type'] = o.contentType; }
+      else {
+        if (/json/i.test(o.contentType || '')) { x.body = JSON.stringify(o.payload); x.headers['Content-Type'] = o.contentType; }
+        else { x.body = Object.keys(o.payload).map(function (k) { return encodeURIComponent(k) + '=' + encodeURIComponent(o.payload[k]); }).join('&'); x.headers['Content-Type'] = o.contentType || 'application/x-www-form-urlencoded'; }
+      }
+      if (x.method === 'GET') x.method = 'POST';
+    }
+    return x;
+  }
+  function fetchResp(c) {
+    return {
+      getResponseCode: function () { return c.status; }, getContentText: function () { return c.text; },
+      getHeaders: function () { return c.headers || {}; }, getAllHeaders: function () { return c.headers || {}; },
+      getBlob: function () { return blob(toBytes(c.text), (c.headers || {})['content-type'] || 'application/octet-stream'); }
+    };
+  }
+  G.UrlFetchApp = {
+    fetch: function (url, o) {
+      var i = IO.fetchIdx++, c = IO.fetchCache[i];
+      if (IO.defer && IO.defer(String(url))) { IO.deferred.push({ url: String(url), opts: fetchOpts(o) }); return fetchResp({ status: 200, text: '{"status":true,"detail":"terkirim setelah data tersimpan"}' }); }
+      if (!c || c.url !== String(url)) { IO.fetchNeed = { i: i, url: String(url), opts: fetchOpts(o) }; throw new Error('NEED_FETCH:' + url); }
+      if (c.error) throw new Error(c.error);
+      if (c.status >= 400 && !(o && o.muteHttpExceptions)) throw new Error('Request failed for ' + String(url).split('/')[2] + ' returned code ' + c.status + '. Truncated server response: ' + String(c.text).slice(0, 200));
+      return fetchResp(c);
+    },
+    fetchAll: function (list) { return list.map(function (r) { return G.UrlFetchApp.fetch(r.url, r); }); }
+  };
+  G.MailApp = { sendEmail: function (to, subj, body) { IO.mail.push({ to: to, subject: subj }); }, getRemainingDailyQuota: function () { return 0; } };
   G.ScriptApp = {
-    getService: function () { return { getUrl: function () { return ''; } }; }, getScriptId: function () { return 'supabase'; },
+    getService: function () { return { getUrl: function () { return IO.appUrl || ''; } }; }, getScriptId: function () { return 'supabase'; },
     getProjectTriggers: function () { return []; }, deleteTrigger: function () {},
     newTrigger: function () { throw notHere('Pemicu terjadwal'); }
   };
@@ -118,7 +187,9 @@
     getActiveSpreadsheet: function () { return null; }, openById: function () { throw notHere('Google Sheets'); },
     create: function () { throw notHere('Google Sheets'); }, getUi: function () { throw notHere('Menu Google Sheets'); }
   };
-  G.HtmlService = { XFrameOptionsMode: { ALLOWALL: 1 }, createHtmlOutput: function () { throw notHere('Halaman Apps Script'); }, createHtmlOutputFromFile: function () { throw notHere('Halaman Apps Script'); } };
+  G.HtmlService = { XFrameOptionsMode: { ALLOWALL: 1 },
+    createHtmlOutput: function (html) { var out = { html: String(html || ''), setTitle: function () { return out; }, addMetaTag: function () { return out; }, setXFrameOptionsMode: function () { return out; }, getContent: function () { return out.html; }, append: function (h) { out.html += h; return out; } }; IO.html = out; return out; },
+    createHtmlOutputFromFile: function () { throw notHere('Halaman Apps Script'); } };
   G.ContentService = { MimeType: { JSON: 1 }, createTextOutput: function (s) { return { s: s, setMimeType: function () { return this; } }; } };
   G.Logger = { log: function () {} };
   G.__RPOS_SHIM = { PROPS: PROPS, CACHE: CACHE, formatDate: formatDate,
@@ -5277,7 +5348,7 @@ function rposSendDailyReport_(date) {
     });
     sent.push('wa:' + res.getResponseCode());
   }
-  if (S.reportEmail) {
+  if (S.reportEmail && !RPOS_NO_MAIL) {
     MailApp.sendEmail(S.reportEmail, 'Laporan Harian ' + S.storeName + ' ' + date, text.replace(/\*/g, ''));
     sent.push('email');
   }
@@ -5345,7 +5416,7 @@ function rposMenuArchive() {
 
 
 /* =====================================================================
- * PENGGANTI LAPISAN DATA (Db.gs) — versi Supabase, Tahap 2c (baca + tulis + pengaturan)
+ * PENGGANTI LAPISAN DATA (Db.gs) — versi Supabase, Tahap 3 (data + berkas + layanan luar)
  * Deklarasi fungsi di bawah menimpa fungsi bernama sama dari berkas .gs di atas.
  * Data tiap "lembar" diisi oleh supa-api.js dari tabel Supabase (sudah dijaga RLS).
  * ===================================================================== */
@@ -5358,6 +5429,7 @@ var RPOS_READ_ONLY_MSG = 'Aksi ini hanya membaca data.';
 var RPOS_WRITE = false;       // aksi tulis sedang berjalan (perubahan direkam, bukan ditulis ke Sheets)
 var RPOS_OPS = [];            // perubahan satu aksi, dikirim sekaligus ke rpos_apply()
 var RPOS_INS = {}, RPOS_UPD = {}, RPOS_DELR = {}, RPOS_SEQ = 0;
+var RPOS_NO_MAIL = true;       // tidak ada layanan email di versi Supabase (laporan lewat WhatsApp)
 var RPOS_PIN_CACHE = {};      // PIN → supervisor (dicocokkan di server oleh rpos_pin_check sebelum aksi dijalankan)
 
 function rposNeedSheet_(name) { RPOS_NEED = name; var e = new Error('NEED:' + name); e.rposNeed = name; return e; }
@@ -5522,19 +5594,34 @@ function rposLicense_() {
   RPOS_MEMO.__lic = lic;
   return lic;
 }
+function rposLicenseOnlineCheck_() { }
 function rposLicenseActivate_() { throw new Error('Lisensi versi Supabase diatur oleh pemilik platform (Platform Inti), bukan dengan kunci RPOS1.'); }
 
 /* ---------- Antarmuka untuk supa-api.js ---------- */
 function rposEngineReset_() {
   RPOS_MEMO = {}; RPOS_HDR = {}; RPOS_NEED = null; RPOS_USED = {};
   RPOS_OPS = []; RPOS_INS = {}; RPOS_UPD = {}; RPOS_DELR = {}; RPOS_SEQ = 0;
+  __RPOS_IO.reset();
   RPOS_AUDIT_BUF = []; RPOS_STOCK_DIRTY = {}; RPOS_LEDGER_BUF = []; RPOS_JOURNAL_BUF = [];
+}
+function rposIoNeed_() {
+  var IO = __RPOS_IO;
+  if (RPOS_NEED) return { ok: false, need: RPOS_NEED };
+  if (IO.fileNeed) return { ok: false, needFile: IO.fileNeed };
+  if (IO.fetchNeed) return { ok: false, needFetch: IO.fetchNeed };
+  return null;
+}
+function rposIoOut_() { var IO = __RPOS_IO; return { uploads: IO.uploads.slice(), trash: IO.trash.slice(), mail: IO.mail.slice(), deferred: IO.deferred.slice(), html: IO.html ? IO.html.getContent() : null }; }
+/** link lacak pesanan: halaman Retail POS versi Supabase + ?toko=<id organisasi> */
+function rposShopTrackUrl_(o) {
+  var base = String(rposSettings_().shopPublicUrl || '').replace(/[?#].*$/, '') || __RPOS_IO.appUrl;
+  return base ? base + '?toko=' + encodeURIComponent(__RPOS_IO.org || '1') + '#pesanan/' + o.orderNo + '/' + o.accessKey : '';
 }
 function rposEngineRun_(fn) {
   rposEngineReset_();
-  try { var d = fn(); return RPOS_NEED ? { ok: false, need: RPOS_NEED } : { ok: true, data: d, used: Object.keys(RPOS_USED) }; }
+  try { var d = fn(); var n = rposIoNeed_(); return n || { ok: true, data: d, used: Object.keys(RPOS_USED), io: rposIoOut_() }; }
   catch (e) {
-    if (RPOS_NEED) return { ok: false, need: RPOS_NEED };
+    var n2 = rposIoNeed_(); if (n2) return n2;
     if (e && e.rposNeed) return { ok: false, need: e.rposNeed };
     return { ok: false, used: Object.keys(RPOS_USED), error: String(e && e.message ? e.message : e), readOnly: !!(e && e.rposReadOnly), code: /^SESI_/.test(String(e && e.message)) ? 'AUTH' : 'ERR' };
   } finally { RPOS_AUDIT_BUF = []; }
@@ -5560,6 +5647,26 @@ window.RposEngine = {
       return r;
     } finally { RPOS_WRITE = false; RPOS_OPS = []; RPOS_INS = {}; RPOS_UPD = {}; RPOS_DELR = {}; }
   },
+  /** aksi toko online publik (tanpa login), dijalankan di server */
+  handlePub: function (action, payload) { return this.runWrite(function () { return rposShopPublicRoute_(action, payload || {}); }); },
+  /** fungsi server terjadwal / halaman struk publik */
+  handleFn: function (name, args) {
+    var F = { daily: function () { return rposDailyJob(); }, shopHourly: function () { return rposShopHourly(); }, receipt: function (id) { return rposPublicReceiptHtml_(id); },
+              dailyReport: function (d) { return rposSendDailyReport_(d); } };
+    if (!F[name]) throw new Error('Fungsi tidak dikenal: ' + name);
+    return this.runWrite(function () { return F[name].apply(null, args || []); });
+  },
+  runWrite: function (fn) {
+    RPOS_WRITE = true; __RPOS_SHIM.begin();
+    try {
+      var r = rposEngineRun_(function () { var d = fn(); rposFlushStock_(); rposFlushJournal_(); rposFlushAudit_(); return d; });
+      r.ops = r.ok ? rposTakeOps_() : [];
+      return r;
+    } finally { RPOS_WRITE = false; RPOS_OPS = []; RPOS_INS = {}; RPOS_UPD = {}; RPOS_DELR = {}; }
+  },
+  io: function () { return __RPOS_IO; },
+  setIo: function (org, appUrl, defer) { __RPOS_IO.org = org || ''; __RPOS_IO.appUrl = appUrl || ''; __RPOS_IO.defer = defer || null; },
+  props: function () { return __RPOS_SHIM.PROPS; },
   commit: function () { __RPOS_SHIM.commit(); },
   rollback: function () { __RPOS_SHIM.rollback(); },
   setPins: function (m) { RPOS_PIN_CACHE = m || {}; },

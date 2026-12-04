@@ -584,10 +584,10 @@ body.sf-mode{background:var(--bg)}
 <div class="toast" id="toast"></div>
 <div id="print-area"></div>
 <!-- Retail POS versi Supabase (Platform Inti) — data dibaca dari Supabase, bukan Apps Script -->
-<script src="supabase.js?v=2c-20261204"></script>
-<script src="config.js?v=2c-20261204"></script>
-<script src="engine.js?v=2c-20261204"></script>
-<script src="supa-api.js?v=2c-20261204"></script>
+<script src="supabase.js?v=3-20261204"></script>
+<script src="config.js?v=3-20261204"></script>
+<script src="engine.js?v=3-20261204"></script>
+<script src="supa-api.js?v=3-20261204"></script>
 <script>
 /* ---- Mesin hitung (identik dengan Calc.gs di server) ---- */
 function RPOS_calcCart(cart, ctx) {
@@ -2198,6 +2198,7 @@ function receiptText(s) {
   return L.join('\n');
 }
 function eReceiptLink(s) {
+  if (IS_SUPA) return RposSupa.receiptLink(s.id);
   var base = st.boot.appUrl || (IS_GAS || IS_SUPA ? '' : st.device.apiUrl);
   return base ? base + (base.indexOf('?') >= 0 ? '&' : '?') + 'struk=' + encodeURIComponent(s.id) : '';
 }
@@ -3994,7 +3995,6 @@ function attTileHtml(a, i, removable) {
 /** Kirim lampiran setelah pembayaran tercatat. Offline / jaringan putus → masuk antrean (berurutan setelah pembayarannya). */
 function uploadAttachments(payId, list, forceQueue) {
   var res = { sent: 0, queued: 0, failed: [] };
-  if (IS_SUPA && list.length) { toast('Bukti/lampiran belum bisa diunggah di versi Supabase (menyusul Tahap 3). Pembayarannya tetap tersimpan.', 'warn', 7000); return Promise.resolve(res); }
   return list.reduce(function (p, a) {
     return p.then(function () {
       var payload = { id: a.id, refType: 'DEBTPAY', refId: payId, name: a.name, mime: a.mime, size: a.size, data: a.data, thumb: a.thumb, source: a.source, ts: a.ts, userName: st.user.fullName };
@@ -4930,7 +4930,7 @@ SETTINGS.notif = function (el) {
     '<h3>Laporan harian otomatis</h3><p class="faint" style="margin:0;font-size:12.5px">Dikirim setiap hari oleh pemicu Apps Script. Ubah jam lalu jalankan menu "Retail POS › Pasang ulang pemicu" di Google Sheet.</p>' +
     '<div class="grid2"><label class="f">Jam kirim (0–23)<input class="input" type="number" min="0" max="23" name="dailyReportHour" value="' + s.dailyReportHour + '"></label><label class="f">Email pemilik<input class="input" type="email" name="reportEmail" value="' + esc(s.reportEmail) + '"></label></div>' +
     '<div class="grid2"><label class="f">Token Fonnte (WhatsApp)<input class="input" name="fonnteToken" value="' + esc(s.fonnteToken) + '" autocomplete="off"></label><label class="f">No. WA pemilik<input class="input" name="ownerWa" value="' + esc(s.ownerWa) + '" placeholder="0812…"></label></div>' +
-    (IS_SUPA ? '<div class="alert" style="font-size:12.5px">Pengiriman laporan & WhatsApp otomatis aktif di Tahap 3; token dan nomor sudah bisa disimpan sekarang (token disimpan di brankas server dan tidak bisa dibaca balik).</div><h3>Backup</h3><p class="faint" style="margin:0;font-size:12.5px">Data tersimpan di database Supabase. Backup harian diatur di dasbor Supabase (Database › Backups, paket Pro), atau unduh CSV dari menu Laporan.</p>'
+    (IS_SUPA ? '<div class="alert" style="font-size:12.5px">Laporan harian & notifikasi WhatsApp dikirim oleh server Supabase (Edge Function <b>rpos</b>, dijadwalkan tiap jam). Token disimpan di brankas server dan tidak bisa dibaca balik. Laporan lewat <b>email</b> tidak tersedia di versi Supabase — gunakan WhatsApp.</div><h3>Backup</h3><p class="faint" style="margin:0;font-size:12.5px">Data tersimpan di database Supabase. Backup harian diatur di dasbor Supabase (Database › Backups, paket Pro), atau unduh CSV dari menu Laporan.</p>'
       : '<h3>Backup</h3><div class="row wrap"><button type="button" class="btn" id="bkNow">' + ic('download') + 'Backup sekarang ke Google Drive</button><span class="faint" style="font-size:12.5px">Backup otomatis mingguan (Minggu) untuk paket Enterprise.</span></div>') +
     (can('license.manage') && !IS_SUPA ? '<h3>Arsip data lama</h3><p class="faint" style="margin:0;font-size:12.5px">Google Sheets dibatasi 10 juta sel (±40.000 transaksi). Pindahkan transaksi lama ke spreadsheet arsip terpisah; saldo stok & master data tetap.</p><div class="row wrap"><input class="input" type="date" id="arcD" value="' + dateAdd(today(), -365) + '" style="width:auto"><button type="button" class="btn" id="arcGo">Arsipkan transaksi sebelum tanggal ini</button></div>' : '') +
     (IS_SUPA ? '' : '<h3>Lisensi server (opsional)</h3><label class="f">URL LicenseServer penyedia<input class="input mono" name="licenseServerUrl" value="' + esc(s.licenseServerUrl) + '" placeholder="diisi oleh penyedia aplikasi"></label>'),
@@ -4998,6 +4998,7 @@ function shopBadge(s) { var x = SHOP_ST[s] || [s, '']; return '<span class="badg
 function chBadge(c) { return '<span class="chb ch-' + String(c).toLowerCase() + '">' + esc(SHOP_CH[c] || c) + '</span>'; }
 function storeUrl(extra) {
   var s = st.boot.settings, base = (s.shopPublicUrl || '').replace(/[?#].*$/, '');
+  if (IS_SUPA) return (base || location.origin + location.pathname) + '?toko=' + encodeURIComponent(RposSupa.orgId()) + (extra || '');
   if (!base) base = IS_GAS ? (st.boot.appUrl || '') : location.origin + location.pathname;
   var q = '?toko=1' + (base.indexOf('script.google') < 0 && st.boot.appUrl ? '&api=' + encodeURIComponent(st.boot.appUrl) : '');
   return base + q + (extra || '');
@@ -5034,7 +5035,7 @@ function shareStoreLink(extra, title) {
     title: ic('link') + ' ' + (title || 'Link toko online'),
     body: '<div class="faint mb" style="font-size:12.5px">Bagikan link ini di bio Instagram, status WhatsApp, atau Google Bisnis.</div><div class="row"><input class="input mono grow" readonly value="' + esc(u) + '" id="slU"><button class="btn" id="slC">' + ic('copy', 'sm') + '</button></div>' +
       '<div class="row wrap mt"><a class="btn" target="_blank" rel="noopener" href="' + waLink('', 'Belanja di ' + (st.boot.settings.shopName || st.boot.settings.storeName) + ': ' + u) + '">' + ic('chat', 'sm') + 'Bagikan ke WhatsApp</a><a class="btn" target="_blank" rel="noopener" href="' + esc(u) + '">' + ic('eye', 'sm') + 'Buka</a></div>' +
-      (IS_GAS ? '' : '<div class="faint mt" style="font-size:12px">Link GitHub Pages memuat alamat server otomatis (parameter api). Atur alamat toko di Pengaturan bila memakai domain sendiri.</div>')
+      (IS_GAS || IS_SUPA ? '' : '<div class="faint mt" style="font-size:12px">Link GitHub Pages memuat alamat server otomatis (parameter api). Atur alamat toko di Pengaturan bila memakai domain sendiri.</div>')
   }).$('#slC').onclick = function () { copyText(u, 'Link disalin'); };
 }
 var SHOPV = {};
@@ -5639,11 +5640,7 @@ function sfCaptureRef(code) {
 function startStore() {
   document.body.classList.add('sf-mode');
   document.title = 'Toko Online';
-  if (IS_SUPA) {
-    $('#app').innerHTML = '<div class="auth"><div class="card"><h2>Toko online segera hadir</h2><p class="faint">Toko online versi baru sedang disiapkan. Untuk sementara buka link toko yang lama dari penjual.</p></div></div>';
-    return;
-  }
-  if (!IS_GAS && !st.device.apiUrl) {
+  if (!IS_GAS && !IS_SUPA && !st.device.apiUrl) {
     $('#app').innerHTML = '<div class="auth"><div class="card"><h2>Toko belum siap</h2><p class="faint">Link toko ini belum memuat alamat server. Minta penjual membagikan ulang link dari menu Toko Online › Link toko.</p></div></div>';
     return;
   }
@@ -6096,7 +6093,8 @@ function sfAskSeller(prefill) {
     });
   }
 })();
-storeModeCheck().then(function (isStore) { if (isStore) startStore(); else start(); });
+if (IS_SUPA && /[?&]struk=/.test(location.search)) RposSupa.showReceipt();   // struk digital (versi Supabase)
+else storeModeCheck().then(function (isStore) { if (isStore) startStore(); else start(); });
 </script>
 </body>
 </html>

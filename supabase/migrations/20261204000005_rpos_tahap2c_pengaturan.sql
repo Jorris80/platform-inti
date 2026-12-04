@@ -1,4 +1,6 @@
--- RETAIL POS — TAHAP 2c: pengguna, peran, outlet, PIN supervisor & pengaturan (butuh 20261204000004 terbaru)
+-- RETAIL POS — TAHAP 2c: pengguna, peran, outlet, PIN supervisor & pengaturan
+
+-- ===================== BAGIAN B · TAHAP 2c =====================
 
 -- ---------------------------------------------------------------------
 -- 2c-1. Anggota Retail POS bisa dinonaktifkan; akses mengikuti "Akses per aplikasi" Platform Inti
@@ -331,3 +333,5 @@ revoke execute on function public.rpos_pin_check(uuid, text, text) from public, 
 grant execute on function public.rpos_pin_check(uuid, text, text) to authenticated;
 
 notify pgrst, 'reload schema';
+
+
