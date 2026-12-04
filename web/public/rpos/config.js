@@ -5,6 +5,6 @@
  * JANGAN PERNAH memakai "secret key" / "service_role" di sini.
  */
 window.RPOS_SUPABASE = {
-  url: 'https://giqeamnrronhjvtdtyiy.supabase.co',
-  key: 'sb_publishable_5Nn-x_0GM1uGrohks8Um6A_uwEYzRkL'
+  url: 'https://ohsjwictsgajchffrcmu.supabase.co',
+  key: 'sb_publishable_gFa3_HtMPLo8EyaYZE9fAw_MKxLDUSf'
 };
