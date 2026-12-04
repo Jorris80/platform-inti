@@ -132,6 +132,16 @@ label.f{display:block}label.f span{display:block;font-size:12px;font-weight:600;
 .logo,.lg{overflow:hidden;flex:none}
 .logo img,.lg img{width:100%;height:100%;object-fit:contain;display:block;max-width:100%;max-height:100%}
 
+.leaflet-tooltip.aoi-lbl,.leaflet-tooltip.fl-lbl{background:transparent;border:0;box-shadow:none;padding:0;font-weight:800;text-align:center;line-height:1.15;white-space:nowrap;pointer-events:none;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.leaflet-tooltip.aoi-lbl{color:#fff;font-size:12px;text-shadow:0 0 3px #000,0 0 2px #000,1px 1px 1px #000}
+.leaflet-tooltip.aoi-lbl small{font-size:10px;font-weight:700}
+.leaflet-tooltip.fl-lbl{color:#0c4a6e;font-size:10px;background:rgba(255,255,255,.85);padding:0 3px;border-radius:3px}
+.leaflet-tooltip.aoi-lbl:before,.leaflet-tooltip.fl-lbl:before{display:none}
+.selbar{position:sticky;top:0;z-index:5;display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 10px;margin-bottom:10px;border-radius:10px;background:var(--card,#fff);border:1px solid var(--pri2,#0ea5e9);box-shadow:0 2px 8px rgba(0,0,0,.08)}
+.selbar b{margin-right:auto}
+td.ck,th.ck{width:34px;text-align:center}td.ck input,th.ck input,.lc .ck{width:18px;height:18px;cursor:pointer}
+.lc.sel,tr.sel{outline:2px solid var(--pri2,#0ea5e9);outline-offset:-2px;background:rgba(14,165,233,.06)}
+
 </style>
 </head><body><div id="app"><div style="min-height:100vh;display:grid;place-items:center;font-family:system-ui,sans-serif;color:#0f3d5e"><div style="text-align:center"><div style="width:56px;height:56px;margin:0 auto 12px;border-radius:16px;background:linear-gradient(135deg,#0f3d5e,#1d6fa5)"></div><b>Memuat…</b><noscript><p>Aktifkan JavaScript.</p></noscript></div></div></div>
 <script src="config.js"></script>
@@ -246,7 +256,7 @@ var APP_META = {
   name: 'LangitUkur',
   subtitle: 'Drone Survey Enterprise',
   version: '1.2.1',
-  build: '2026.12.02',
+  build: '2026.12.04',
   schemaVersion: 3
 };
 
@@ -1165,7 +1175,7 @@ function json_(o) { return ContentService.createTextOutput(JSON.stringify(o)).se
 function safe_(fn) { try { return { ok: true, data: fn() }; } catch (e) { return { ok: false, error: e.message, code: e.code || 'ERR' }; } }
 
 var PUBLIC_ACTIONS = { ping: 1, publicInfo: 1, login: 1, setupStatus: 1, setupInit: 1 };
-var WRITE_ACTIONS = { save: 1, remove: 1, sync: 1, submitApproval: 1, decide: 1, rabRevise: 1, rabRecalc: 1, qcCompute: 1, jobSubmit: 1, jobUpdate: 1, jobRetry: 1, jobLog: 1,
+var WRITE_ACTIONS = { save: 1, remove: 1, removeMany: 1, sync: 1, submitApproval: 1, decide: 1, rabRevise: 1, rabRecalc: 1, qcCompute: 1, jobSubmit: 1, jobUpdate: 1, jobRetry: 1, jobLog: 1,
   reportGenerate: 1, handoverBuild: 1, userCreate: 1, resetPassword: 1, profileSave: 1, changePassword: 1, mfaEnable: 1, mfaDisable: 1, settingsSave: 1, secretSave: 1,
   licenseActivate: 1, notifRead: 1, importRows: 1, maintenance: 1, restore: 1, aiAsk: 1, materialRecalc: 1 };
 
@@ -1196,6 +1206,7 @@ var HANDLERS = {
   get: function (p, s) { var r = list_(s, { table: p.table }).rows.filter(function (x) { return x.id === p.id; })[0]; if (!r) err_('Tidak ditemukan', 'NOT_FOUND'); return r; },
   save: function (p, s) { return saveRecord_(s, p.table, p.record || {}, p.base_version, {}); },
   remove: function (p, s) { return removeRecord_(s, p.table, p.id); },
+  removeMany: function (p, s) { return removeMany_(s, p.table, p.ids); },
   sync: function (p, s) { return sync_(s, p.ops || []); },
   importRows: function (p, s) { return importRows_(s, p.table, p.rows || [], p.project_id); },
   exportCsv: function (p, s) { var rows = list_(s, { table: p.table, project_id: p.project_id }).rows; return { csv: CALC.csvOf(rows, colsOf_(p.table).filter(function (c) { return (SCHEMA[p.table].hidden || []).indexOf(c) < 0; })), name: p.table + '_' + today_() + '.csv' }; },
@@ -1358,6 +1369,18 @@ function removeRecord_(s, t, id) {
   if (t === 'budget_items') rabRecalc_(s, old.budget_id, true);
   if (t === 'material_transactions') materialRecalc_(s, old.material_id);
   return { ok: true, id: id };
+}
+/* Hapus banyak sekaligus (maks. 300 per panggilan). Baris yang ditolak dilaporkan, sisanya tetap terhapus. */
+function removeMany_(s, t, ids) {
+  var S = SCHEMA[t]; if (!S) err_('Tabel tidak dikenal', 'BAD_TABLE');
+  if (READONLY_TABLES[t] || t === 'users') err_('Tabel ini tidak dapat dihapus massal.', 'FORBIDDEN');
+  needWritable_(); need_(s, S.mod, 'd');
+  ids = (ids || []).filter(function (x, i, a) { return x && a.indexOf(x) === i; });
+  if (!ids.length) err_('Tidak ada data yang dipilih.', 'BAD_INPUT');
+  if (ids.length > 300) err_('Maksimal 300 data per penghapusan.', 'BAD_INPUT');
+  var done = [], failed = [];
+  ids.forEach(function (id) { try { removeRecord_(s, t, id); done.push(id); } catch (e) { failed.push({ id: id, error: e.message }); } });
+  return { ok: true, deleted: done, failed: failed };
 }
 function diff_(old, neu, t) {
   var hidden = (SCHEMA[t].hidden || []).concat(['updated_at', 'version', '_row']), ch = {};
@@ -2904,7 +2927,7 @@ var LU = window.LU = { MODE: MODE, S: { boot: null, token: null, pid: '', view: 
 var S = LU.S;
 
 /* ---------------- Ikon (SVG garis buatan sendiri) ---------------- */
-var IC = {
+var IC = { tag: 'M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8zM7.5 6a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3z',
   home: 'M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z', map: 'M9 4L3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14',
   drone: 'M5 5h4M15 5h4M7 5v3M17 5v3M7 8h10v3H7zM9 11l-2 4M15 11l2 4M10 13h4', layers: 'M12 3l9 5-9 5-9-5 9-5zM3 13l9 5 9-5M3 17l9 5 9-5',
   cal: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4', money: 'M3 7h18v10H3zM12 9.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5zM6 7v10M18 7v10', shield: 'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z',
@@ -3022,6 +3045,19 @@ LU.save = function (t, rec, base) {
 LU.remove = function (t, id) {
   return rpc('remove', { table: t, id: id }).then(function () { Object.keys(S.mem).forEach(function (k) { if (k.indexOf(t + '|') === 0) S.mem[k] = S.mem[k].filter(function (r) { return r.id !== id; }); }); })
     .catch(function (e) { if (e.code !== 'NET') throw e; return enqueue({ op: 'remove', table: t, id: id }).then(function () { Object.keys(S.mem).forEach(function (k) { if (k.indexOf(t + '|') === 0) S.mem[k] = S.mem[k].filter(function (r) { return r.id !== id; }); }); toast('Offline — penghapusan diantrikan.'); }); });
+};
+/* Hapus banyak: dikirim per 300; bila offline → tiap baris diantrikan */
+LU.removeMany = function (t, ids, onProg) {
+  var all = ids.slice(), res = { deleted: [], failed: [], queued: 0 };
+  function drop(gone) { var g = {}; gone.forEach(function (i) { g[i] = 1; }); Object.keys(S.mem).forEach(function (k) { if (k.indexOf(t + '|') === 0) S.mem[k] = S.mem[k].filter(function (r) { return !g[r.id]; }); }); }
+  function next() {
+    if (!all.length) return Promise.resolve(res);
+    var part = all.splice(0, 300);
+    return rpc('removeMany', { table: t, ids: part }).then(function (r) { res.deleted = res.deleted.concat(r.deleted || []); res.failed = res.failed.concat(r.failed || []); drop(r.deleted || []); if (onProg) onProg(res.deleted.length + res.failed.length, ids.length); return next(); })
+      .catch(function (e) { if (e.code !== 'NET') throw e; var rest = part.concat(all); all = [];
+        return rest.reduce(function (p, id) { return p.then(function () { return enqueue({ op: 'remove', table: t, id: id }); }); }, Promise.resolve()).then(function () { res.queued = rest.length; drop(rest); return res; }); });
+  }
+  return next();
 };
 function enqueue(op) { op.cid = uid(); op.at = new Date().toISOString(); return IDB.set('outbox', op.cid, op).then(countOutbox); }
 function countOutbox() { return IDB.all('outbox').then(function (a) { S.outbox = a.length; renderNet(); return a.length; }); }
@@ -3372,26 +3408,59 @@ LU.V.table = function (main, p) {
   var cols = LIST[t] || T.fields.filter(function (f) { return f.t !== 'big' && !f.sys && f.k !== 'project_id'; }).slice(0, 6).map(function (f) { return f.k; });
   var canC = LU.can(T.mod, 'c') && ['audit_logs', 'processing_logs', 'approvals', 'ai_logs'].indexOf(t) < 0 && t !== 'processing_jobs' && t.indexOf('_reports') < 0;
   var stF = T.fields.find(function (f) { return (f.k === 'status' || f.k === 'point_type' || f.k === 'role' || f.k === 'decision') && f.o; });
+  var canD = LU.can(T.mod, 'd') && canC && t !== 'users', selMode = false, sel = {};
   main.innerHTML = '<div class="vh"><div><h1>' + esc(T.title) + '</h1><p class="muted">' + esc(MODULES[T.mod] || '') + (T.scope === 'project' && LU.project() ? ' · ' + esc(LU.project().project_code) : '') + '</p></div><div class="row">' +
     (canC ? '<button class="btn p" id="add">' + ic('plus') + 'Tambah</button>' : '') + (t === 'images' && canC ? '<button class="btn" id="exif">' + ic('cam') + 'Impor foto (EXIF)</button>' : '') + (t === 'survey_areas' && canC ? '<button class="btn" id="aoiimp">' + ic('ul') + 'Impor SHP/GeoJSON/KML</button>' : '') + (canC ? '<button class="btn hide-sm" id="imp">' + ic('ul') + 'Impor CSV</button>' : '') +
-    '<button class="btn hide-sm" id="csv">' + ic('dl') + 'CSV</button><button class="btn hide-sm" id="xls">' + ic('dl') + 'XLSX</button><button class="btn" id="rf" aria-label="Muat ulang">' + ic('ref') + '</button></div></div>' +
-    '<div class="row mb"><input class="inp grow" id="q" placeholder="Cari…" style="max-width:360px">' + (stF ? '<select class="inp" id="sf" style="max-width:200px"><option value="">Semua ' + esc(stF.l.toLowerCase()) + '</option>' + stF.o.map(function (o) { return '<option>' + esc(o) + '</option>'; }).join('') + '</select>' : '') + '<span class="muted sm" id="cnt"></span></div><div id="lst"><div class="sk"></div><div class="sk"></div><div class="sk"></div></div>';
+    (canD ? '<button class="btn" id="selm">' + ic('check') + '<span id="selml">Pilih / hapus banyak</span></button>' : '') + '<button class="btn hide-sm" id="csv">' + ic('dl') + 'CSV</button><button class="btn hide-sm" id="xls">' + ic('dl') + 'XLSX</button><button class="btn" id="rf" aria-label="Muat ulang">' + ic('ref') + '</button></div></div>' +
+    '<div class="row mb"><input class="inp grow" id="q" placeholder="Cari…" style="max-width:360px">' + (stF ? '<select class="inp" id="sf" style="max-width:200px"><option value="">Semua ' + esc(stF.l.toLowerCase()) + '</option>' + stF.o.map(function (o) { return '<option>' + esc(o) + '</option>'; }).join('') + '</select>' : '') + '<span class="muted sm" id="cnt"></span></div><div id="selb"></div><div id="lst"><div class="sk"></div><div class="sk"></div><div class="sk"></div></div>';
   var rows = [], shown = 100;
   function render() {
     var q = ($('#q').value || '').toLowerCase(), sf = $('#sf') ? $('#sf').value : '';
     var f = rows.filter(function (r) { return (!sf || r[stF.k] === sf) && (!q || cols.concat(['description', 'notes']).some(function (k) { return String(r[k] == null ? '' : (/^ref:/.test(fieldOf(t, k).t) ? refLabel(fieldOf(t, k).t.slice(4), r[k]) : r[k])).toLowerCase().indexOf(q) >= 0; })); });
-    $('#cnt').textContent = f.length + ' data';
+    $('#cnt').textContent = f.length + ' data'; renderSel(f);
     if (!f.length) { $('#lst').innerHTML = '<div class="card empty">' + ic('search') + '<p>Belum ada data.' + (canC ? ' Tekan <b>Tambah</b> untuk mulai.' : '') + '</p></div>'; return; }
-    var vis = f.slice(0, shown);
-    $('#lst').innerHTML = '<div class="tw resp"><table class="t"><thead><tr>' + cols.map(function (k) { return '<th>' + esc(fieldOf(t, k).l) + '</th>'; }).join('') + '<th></th></tr></thead><tbody>' + vis.map(function (r) { return '<tr class="clk" data-id="' + esc(r.id || r.client_uuid) + '">' + cols.map(function (k) { return '<td>' + cell(t, k, r[k]) + '</td>'; }).join('') + '<td class="nowrap">' + (r._pending ? '<span class="chip c-warn">antre</span>' : '') + '</td></tr>'; }).join('') + '</tbody></table></div>' +
-      '<div class="cards">' + vis.map(function (r) { return '<div class="lc" data-id="' + esc(r.id || r.client_uuid) + '"><div class="h">' + cell(t, cols[0], r[cols[0]]) + ' ' + (cols[1] ? cell(t, cols[1], r[cols[1]]) : '') + (r._pending ? ' <span class="chip c-warn">antre</span>' : '') + '</div><div class="m">' + cols.slice(2).map(function (k) { return '<span>' + esc(fieldOf(t, k).l) + ': ' + cell(t, k, r[k]) + '</span>'; }).join('') + '</div></div>'; }).join('') + '</div>' +
+    var vis = f.slice(0, shown); LU._tblFiltered = f;
+    var ck = function (r) { var id = r.id || r.client_uuid; return selMode ? '<input type="checkbox" class="ck" data-ck="' + esc(id) + '"' + (sel[id] ? ' checked' : '') + (r.id ? '' : ' disabled') + ' aria-label="Pilih">' : ''; };
+    $('#lst').innerHTML = '<div class="tw resp"><table class="t"><thead><tr>' + (selMode ? '<th class="ck"><input type="checkbox" class="ck" id="ckall" aria-label="Pilih semua yang tampil"' + (vis.length && vis.every(function (r) { return !r.id || sel[r.id]; }) ? ' checked' : '') + '></th>' : '') + cols.map(function (k) { return '<th>' + esc(fieldOf(t, k).l) + '</th>'; }).join('') + '<th></th></tr></thead><tbody>' + vis.map(function (r) { return '<tr class="clk' + (sel[r.id] ? ' sel' : '') + '" data-id="' + esc(r.id || r.client_uuid) + '">' + (selMode ? '<td class="ck">' + ck(r) + '</td>' : '') + cols.map(function (k) { return '<td>' + cell(t, k, r[k]) + '</td>'; }).join('') + '<td class="nowrap">' + (r._pending ? '<span class="chip c-warn">antre</span>' : '') + '</td></tr>'; }).join('') + '</tbody></table></div>' +
+      '<div class="cards">' + vis.map(function (r) { return '<div class="lc' + (sel[r.id] ? ' sel' : '') + '" data-id="' + esc(r.id || r.client_uuid) + '"><div class="h">' + (selMode ? ck(r) + ' ' : '') + cell(t, cols[0], r[cols[0]]) + ' ' + (cols[1] ? cell(t, cols[1], r[cols[1]]) : '') + (r._pending ? ' <span class="chip c-warn">antre</span>' : '') + '</div><div class="m">' + cols.slice(2).map(function (k) { return '<span>' + esc(fieldOf(t, k).l) + ': ' + cell(t, k, r[k]) + '</span>'; }).join('') + '</div></div>'; }).join('') + '</div>' +
       (f.length > shown ? '<div class="mt" style="text-align:center"><button class="btn" id="more">Tampilkan lebih banyak (' + (f.length - shown) + ')</button></div>' : '');
-    $$('[data-id]', $('#lst')).forEach(function (el) { el.onclick = function () { var id = el.getAttribute('data-id'); var r = rows.find(function (x) { return x.id === id || x.client_uuid === id; }); LU.edit(t, r); }; });
+    $$('[data-id]', $('#lst')).forEach(function (el) { el.onclick = function (ev) { var id = el.getAttribute('data-id');
+      if (selMode) { var r0 = rows.find(function (x) { return x.id === id; }); if (!r0) return; if (sel[id]) delete sel[id]; else sel[id] = 1; return render(); } var r = rows.find(function (x) { return x.id === id || x.client_uuid === id; }); LU.edit(t, r); }; });
     if ($('#more')) $('#more').onclick = function () { shown += 200; render(); };
+    if ($('#ckall')) $('#ckall').onclick = function (ev) { ev.stopPropagation(); var on = ev.target.checked; vis.forEach(function (r) { if (!r.id) return; if (on) sel[r.id] = 1; else delete sel[r.id]; }); render(); };
+  }
+  function renderSel(f) {
+    var box = $('#selb'); if (!box) return; if (!selMode) { box.innerHTML = ''; return; }
+    Object.keys(sel).forEach(function (id) { if (!rows.some(function (r) { return r.id === id; })) delete sel[id]; });
+    var n = Object.keys(sel).length, fv = f.filter(function (r) { return r.id; });
+    box.innerHTML = '<div class="selbar"><b>' + n + ' dipilih</b><button class="btn s" id="sAll">Pilih semua (' + fv.length + (fv.length !== rows.length ? ' hasil cari/filter' : '') + ')</button><button class="btn s" id="sNone"' + (n ? '' : ' disabled') + '>Batal pilih</button><button class="btn s d" id="sDel"' + (n ? '' : ' disabled') + '>' + ic('trash') + 'Hapus terpilih</button>' + (fv.length ? '<button class="btn s d" id="sDelAll">' + ic('trash') + 'Hapus semua (' + fv.length + ')</button>' : '') + '</div>';
+    $('#sAll').onclick = function () { fv.forEach(function (r) { sel[r.id] = 1; }); render(); };
+    $('#sNone').onclick = function () { sel = {}; render(); };
+    $('#sDel').onclick = function () { bulkDel(Object.keys(sel)); };
+    if ($('#sDelAll')) $('#sDelAll').onclick = function () { bulkDel(fv.map(function (r) { return r.id; }), true); };
+  }
+  function bulkDel(ids, all) {
+    if (!ids.length) return;
+    var many = ids.length >= 10, lbl = function (id) { var r = rows.find(function (x) { return x.id === id; }); return r ? String(r[T.label] || r[cols[0]] || id) : id; };
+    LU.modal({ title: all ? 'Hapus semua ' + T.title : 'Hapus ' + ids.length + ' data', body: '<p>Yakin menghapus <b>' + ids.length + '</b> data ' + esc(T.title) + '?</p><p class="sm muted">' + ids.slice(0, 8).map(function (i) { return esc(lbl(i)); }).join(', ') + (ids.length > 8 ? ' … dan ' + (ids.length - 8) + ' lainnya' : '') + '</p>' +
+      '<p class="sm muted">Data dipindah ke arsip terhapus (tercatat di log audit). Data berstatus DISETUJUI tidak ikut terhapus.</p>' + (many ? '<label class="f"><span>Ketik <b>HAPUS</b> untuk konfirmasi</span><input class="inp" id="bdk" autocomplete="off"></label>' : ''),
+      actions: [{ label: 'Batal', fn: function (c) { c(); } }, { label: 'Hapus ' + ids.length + ' data', cls: 'd', icon: 'trash', fn: function (c, w) {
+        if (many && ($('#bdk', w).value || '').trim().toUpperCase() !== 'HAPUS') return toast('Ketik HAPUS untuk melanjutkan.', 'e');
+        c(); toast('Menghapus ' + ids.length + ' data…');
+        LU.removeMany(t, ids, function (d, tot) { $('#cnt').textContent = 'Menghapus ' + d + ' / ' + tot + '…'; }).then(function (r) {
+          ids.forEach(function (id) { delete sel[id]; });
+          if (r.queued) toast('Offline — ' + r.queued + ' penghapusan diantrikan, akan disinkronkan otomatis.');
+          else if (r.failed.length) LU.modal({ title: r.deleted.length + ' terhapus, ' + r.failed.length + ' ditolak', body: '<ul class="sm">' + r.failed.slice(0, 30).map(function (x) { return '<li><b>' + esc(lbl(x.id)) + '</b>: ' + esc(x.error) + '</li>'; }).join('') + '</ul>' });
+          else toast(r.deleted.length + ' data dihapus.', 's');
+          if (t === 'survey_areas') LU.invalidate && LU.invalidate('survey_areas');
+          load(true);
+        }).catch(function (e) { toast(e.message, 'e'); load(true); });
+      } }] });
   }
   function load(force) { return LU.load(t, { force: force }).then(function (r) { rows = r.slice().sort(function (a, b) { return String(b.updated_at || b.created_at || '') < String(a.updated_at || a.created_at || '') ? -1 : 1; }); return needRefs(t, cols); }).then(render).catch(function (e) { $('#lst').innerHTML = LU.errBox(e); }); }
   $('#q').oninput = LU.debounce(render, 150); if ($('#sf')) $('#sf').onchange = render;
   $('#rf').onclick = function () { load(true); };
+  if ($('#selm')) $('#selm').onclick = function () { selMode = !selMode; sel = {}; $('#selml').textContent = selMode ? 'Selesai memilih' : 'Pilih / hapus banyak'; $('#selm').classList.toggle('p', selMode); render(); };
   if ($('#add')) $('#add').onclick = function () { if (t === 'users') return LU.userAdd(); LU.edit(t, null, defaults(t)); };
   if ($('#exif')) $('#exif').onclick = function () { LU.importPhotos(); };
   if ($('#aoiimp')) $('#aoiimp').onclick = function () { LU.importAoi(function () { load(true); }); };
@@ -3899,13 +3968,19 @@ LU.STY_DEF = { aoi: '#22c55e', flight: '#0ea5e9', flown: '#16a34a', GCP: '#2563e
 LU.projectLayers = function (L, map, data, sty, opt) {
   sty = Object.assign({}, LU.STY_DEF, sty || {}); opt = opt || {}; var groups = {}, pop = !opt.noPopup;
   ['AOI', 'Jalur terbang', 'GCP / CP', 'Posisi kamera', 'Kegiatan lapangan'].forEach(function (n) { groups[n] = L.featureGroup(); if (!opt.hidden || opt.hidden.indexOf(n) < 0) groups[n].addTo(map); });
-  (data.survey_areas || []).forEach(function (a) { var g = geo(a.geojson); if (!g) return; var l = L.geoJSON(g, { style: { color: sty.aoi, weight: 2, fillOpacity: 0.1 } }); if (pop) l.bindPopup('<b>' + esc(a.area_name) + '</b><br>' + num(a.area_ha) + ' ha<br><a href="#" data-open="survey_areas:' + a.id + '">Buka</a>'); l._lid = 'area:' + a.id; l.addTo(groups.AOI); });
-  (data.flights || []).forEach(function (f) { var g = geo(f.plan_geojson); if (!g) return; var l = L.geoJSON(g, { style: { color: f.status === 'FLOWN' ? sty.flown : sty.flight, weight: 1.6 } }); if (pop) l.bindPopup('<b>' + esc(f.flight_code) + '</b> ' + esc(f.status) + '<br>Alt ' + num(f.altitude_m) + ' m · GSD ' + num(f.gsd_cm) + ' cm<br><a href="#" data-open="flights:' + f.id + '">Buka</a>'); l._lid = 'flight:' + f.id; l.addTo(groups['Jalur terbang']); });
+  (data.survey_areas || []).forEach(function (a) { var g = geo(a.geojson); if (!g) return; var l = L.geoJSON(g, { style: { color: sty.aoi, weight: 2, fillOpacity: 0.1 } }); if (pop) l.bindPopup('<b>' + esc(a.area_name) + '</b><br>' + num(a.area_ha) + ' ha<br><a href="#" data-open="survey_areas:' + a.id + '">Buka</a>'); l._lid = 'area:' + a.id; l.addTo(groups.AOI);
+    if (opt.aoiLabels) { var big = null, bs = -1; l.eachLayer(function (x) { var bb = x.getBounds && x.getBounds(); var sz = bb ? (bb.getEast() - bb.getWest()) * (bb.getNorth() - bb.getSouth()) : 0; if (sz > bs) { bs = sz; big = x; } });
+      var txt = esc(a.area_name || '') + (opt.aoiLabels === 'name_ha' && a.area_ha !== '' && a.area_ha != null ? '<br><small>' + num(a.area_ha) + ' ha</small>' : '');
+      if (big && txt) big.bindTooltip(txt, { permanent: true, direction: 'center', className: 'aoi-lbl', interactive: false }); } });
+  (data.flights || []).forEach(function (f) { var g = geo(f.plan_geojson); if (!g) return; var l = L.geoJSON(g, { style: { color: f.status === 'FLOWN' ? sty.flown : sty.flight, weight: 1.6 } }); if (pop) l.bindPopup('<b>' + esc(f.flight_code) + '</b> ' + esc(f.status) + '<br>Alt ' + num(f.altitude_m) + ' m · GSD ' + num(f.gsd_cm) + ' cm<br><a href="#" data-open="flights:' + f.id + '">Buka</a>'); l._lid = 'flight:' + f.id; l.addTo(groups['Jalur terbang']);
+    if (opt.flightLabels && f.flight_code) l.eachLayer(function (x, i) { if (!x._fl && !l._flDone) { l._flDone = 1; x.bindTooltip(esc(f.flight_code), { permanent: true, direction: 'center', className: 'fl-lbl', interactive: false }); } }); });
   (data.control_points || []).forEach(function (c) { if (c.lat === '' || c.lat == null) return; var m = L.circleMarker([c.lat, c.lon], { radius: 7, color: '#fff', weight: 2, fillColor: sty[c.point_type] || '#64748b', fillOpacity: 1 }); if (pop) m.bindPopup('<b>' + esc(c.point_code) + '</b> (' + esc(c.point_type) + ')<br>E ' + num(c.easting, 3) + ' N ' + num(c.northing, 3) + ' Z ' + num(c.elevation, 3) + '<br>' + esc(c.crs || '') + ' · ' + esc(c.method || '') + ' ' + esc(c.gnss_solution || '') + (c.used_in_adjustment ? '<br><i>dipakai penyesuaian</i>' : '') + '<br><a href="#" data-open="control_points:' + c.id + '">Buka</a>');
     m.bindTooltip(esc(c.point_code), { permanent: !!opt.labels, direction: 'right', className: opt.labels ? 'lp-lbl' : '' }); m.addTo(groups['GCP / CP']); m._lid = 'pt:' + c.id; });
   var imgs = (data.images || []).filter(function (i) { return i.lat; }), step = Math.max(1, Math.ceil(imgs.length / 4000));
   imgs.forEach(function (i, k) { if (k % step) return; var m = L.circleMarker([i.lat, i.lon], { radius: 2.5, stroke: false, fillColor: sty.cam, fillOpacity: 0.85 }); if (pop) m.bindPopup('<b>' + esc(i.file_name) + '</b><br>' + dt(i.captured_at) + '<br>Alt ' + num(i.alt_m) + ' m'); m.addTo(groups['Posisi kamera']); m._lid = 'img:' + i.id; });
   (data.field_activities || []).forEach(function (a) { if (!a.lat) return; var m = L.circleMarker([a.lat, a.lon], { radius: 6, color: '#fff', weight: 2, fillColor: sty.act, fillOpacity: 1 }); if (pop) m.bindPopup('<b>' + esc(a.activity_type) + '</b> ' + dt(a.date) + '<br>' + esc(a.description)); m.addTo(groups['Kegiatan lapangan']); });
+  if ((opt.aoiLabels || opt.flightLabels) && !map._lblDecl) { map._lblDecl = 1; map.on('zoomend moveend viewreset resize layeradd', function () { clearTimeout(map._lblT); map._lblT = setTimeout(function () { LU.declutter(map); }, 30); }); }
+  setTimeout(function () { LU.declutter(map); }, 60);
   var leg = [];
   if ((data.survey_areas || []).some(function (a) { return a.geojson; })) leg.push({ key: 'aoi', label: 'Area survei (AOI)', type: 'fill', color: sty.aoi });
   if ((data.flights || []).some(function (f) { return f.plan_geojson && f.status !== 'FLOWN'; })) leg.push({ key: 'flight', label: 'Jalur terbang rencana', type: 'line', color: sty.flight });
@@ -3920,12 +3995,23 @@ LU.loadMapData = function () {
   return Promise.all(T.map(function (t) { return LU.load(t).then(function (r) { data[t] = r; }).catch(function () { data[t] = []; }); })).then(function () { return data; });
 };
 LU.basemaps = baseLayers;
+/* sembunyikan label yang bertumpuk (saat peta diperkecil) — label lain muncul lagi saat diperbesar */
+LU.declutter = function (map) {
+  var box = map && map.getContainer && map.getContainer(); if (!box) return;
+  var els = Array.prototype.slice.call(box.querySelectorAll('.leaflet-tooltip.aoi-lbl, .leaflet-tooltip.fl-lbl')), taken = [], hid = 0;
+  els.forEach(function (e) { e.style.visibility = ''; });
+  els.forEach(function (e) { var r = e.getBoundingClientRect(); if (!r.width) return; var pad = 2;
+    var hit = taken.some(function (t) { return !(r.right + pad < t.left || r.left - pad > t.right || r.bottom + pad < t.top || r.top - pad > t.bottom); });
+    if (hit) { e.style.visibility = 'hidden'; hid++; } else taken.push(r); });
+  return hid;
+};
+LU.mapLabels = function () { var o = LU.lsGet('lbl:' + S.pid, null); return o || { aoiLabels: 'name', flightLabels: false }; };
 
 /* ---------- Peta GIS ---------- */
 LU.V.map = function (main, p) {
   main.innerHTML = '<div class="vh"><div><h1>Peta GIS</h1><p class="muted" id="mcrd">AOI, jalur terbang, GCP/CP, posisi kamera, kegiatan, orthomosaic, PMTiles, GeoTIFF, GeoPDF · tampilan EPSG:3857 / data WGS84</p></div><div class="row">' +
     '<button class="btn" id="mloc" title="Lokasi saya">' + ic('pin') + '<span class="hide-sm">Lokasi</span></button><button class="btn" id="mlen" title="Ukur jarak">' + ic('ruler') + '<span class="hide-sm">Jarak</span></button><button class="btn" id="mare" title="Ukur luas / gambar AOI">' + ic('layers') + '<span class="hide-sm">Luas/AOI</span></button>' +
-    '<button class="btn" id="movl">' + ic('layers') + 'Layer</button><button class="btn" id="mprn">' + ic('print') + '<span class="hide-sm">Cetak layout</span></button><button class="btn" id="mexp">' + ic('dl') + '<span class="hide-sm">Ekspor</span></button><button class="btn" id="mimp" title="Impor AOI SHP/GeoJSON/KML">' + ic('ul') + '<span class="hide-sm">Impor AOI</span></button></div></div><div style="position:relative"><div id="map"><div class="sk" style="height:100%"></div></div></div>';
+    '<button class="btn" id="mlbl" title="Label Area/AOI & jalur terbang">' + ic('tag') + '<span class="hide-sm">Label</span></button><button class="btn" id="movl">' + ic('layers') + 'Layer</button><button class="btn" id="mprn">' + ic('print') + '<span class="hide-sm">Cetak layout</span></button><button class="btn" id="mexp">' + ic('dl') + '<span class="hide-sm">Ekspor</span></button><button class="btn" id="mimp" title="Impor AOI SHP/GeoJSON/KML">' + ic('ul') + '<span class="hide-sm">Impor AOI</span></button></div></div><div style="position:relative"><div id="map"><div class="sk" style="height:100%"></div></div></div>';
   var L, map, groups = {}, data = {}, ctl;
   return LU.leaflet().then(function (l) {
     L = l; $('#map').innerHTML = '';
@@ -3934,7 +4020,7 @@ LU.V.map = function (main, p) {
     LU._map = map; b['Peta jalan (OSM)'].addTo(map); L.control.scale({ imperial: false }).addTo(map);
     map.on('mousemove', function (e) { var u = CALC.latLonToUtm(e.latlng.lng, e.latlng.lat); $('#mcrd').textContent = 'Lat ' + e.latlng.lat.toFixed(6) + ', Lon ' + e.latlng.lng.toFixed(6) + ' · UTM ' + u.zone + (u.south ? 'S' : 'N') + ' E ' + num(u.E, 1) + ' N ' + num(u.N, 1); });
     return LU.loadMapData().then(function (d) {
-      data = d; var pl = LU.projectLayers(L, map, data, LU.lsGet('sty:' + S.pid, {})); groups = pl.groups;
+      data = d; var pl = LU.projectLayers(L, map, data, LU.lsGet('sty:' + S.pid, {}), LU.mapLabels()); groups = pl.groups;
       if (pl.sampled > 1) toast('Posisi kamera ditampilkan sampel 1/' + pl.sampled + ' agar peta tetap ringan.');
       ctl = L.control.layers(b, groups, { collapsed: true }).addTo(map);
       (data.output_assets || []).filter(function (o) { return o.tile_url && /\{z\}/.test(o.tile_url); }).forEach(function (o) { var lyr = L.tileLayer(o.tile_url, { maxZoom: 24, maxNativeZoom: 22, attribution: esc(o.asset_type) + ' ' + esc(o.crs) }); lyr._lid = 'asset:' + o.id; ctl.addOverlay(lyr, esc(o.asset_type + ' v' + o.asset_version + (o.validated ? '' : (o.asset_type === 'DTM' ? ' (belum tervalidasi)' : '')))); if (p.focus === 'asset:' + o.id) lyr.addTo(map); });
@@ -3951,6 +4037,17 @@ LU.V.map = function (main, p) {
     $('#mloc').onclick = function () { if (!navigator.geolocation) return toast('GPS tidak tersedia', 'e'); navigator.geolocation.getCurrentPosition(function (pos) { var ll = [pos.coords.latitude, pos.coords.longitude]; map.setView(ll, 17); L.circle(ll, { radius: pos.coords.accuracy, color: '#2563eb', weight: 1, fillOpacity: 0.1 }).addTo(map); L.circleMarker(ll, { radius: 6, color: '#fff', weight: 2, fillColor: '#2563eb', fillOpacity: 1 }).addTo(map).bindPopup('Akurasi ±' + num(pos.coords.accuracy, 0) + ' m').openPopup(); }, function (e) { toast('Gagal GPS: ' + e.message, 'e'); }, { enableHighAccuracy: true, timeout: 15000 }); };
     $('#mlen').onclick = function () { if (tool) tool.cancel(); tool = drawTool(L, map, 'line'); };
     $('#mare').onclick = function () { if (tool) tool.cancel(); tool = drawTool(L, map, 'poly', function (g) { if (!S.pid || !LU.can('areas', 'c')) return toast('Luas: ' + num(CALC.areaHa(g), 3) + ' ha'); LU.confirm('Simpan poligon (' + num(CALC.areaHa(g), 3) + ' ha) sebagai Area/AOI baru?', 'Simpan').then(function (y) { if (y) LU.edit('survey_areas', null, { project_id: S.pid, area_name: 'Area ' + ((data.survey_areas || []).length + 1), crs: 'EPSG:4326', geojson: JSON.stringify(g) }); }); }); };
+    $('#mlbl').onclick = function () {
+      var o = LU.mapLabels();
+      LU.modal({ title: 'Label di peta', body: '<p class="sm muted">Label ditampilkan langsung di peta agar nomor area / flight segera terlihat. Pengaturan ini juga menjadi bawaan saat Cetak layout (bisa diubah di sana).</p>' +
+        '<label class="f"><span>Label Area/AOI</span><select class="inp" id="lbA"><option value="">Tidak ditampilkan</option><option value="name">Nama area</option><option value="name_ha">Nama area + luas (ha)</option></select></label>' +
+        '<label class="sw"><input type="checkbox" id="lbF"' + (o.flightLabels ? ' checked' : '') + '> Label kode penerbangan pada jalur terbang</label>',
+        actions: [{ label: 'Batal', fn: function (c) { c(); } }, { label: 'Terapkan', cls: 'p', fn: function (c, w) {
+          var n = { aoiLabels: $('#lbA', w).value, flightLabels: $('#lbF', w).checked }; LU.lsSet('lbl:' + S.pid, n);
+          Object.keys(groups).forEach(function (k) { map.removeLayer(groups[k]); ctl.removeLayer(groups[k]); });
+          groups = LU.projectLayers(L, map, data, LU.lsGet('sty:' + S.pid, {}), n).groups; Object.keys(groups).forEach(function (k) { ctl.addOverlay(groups[k], k); }); c(); } }] });
+      setTimeout(function () { var e = $('#lbA'); if (e) e.value = o.aoiLabels || ''; }, 0);
+    };
     $('#movl').onclick = function () { LU.overlayManager(L, map, function () { }); };
     $('#mprn').onclick = function () { LU.printLayout(data, map); };
     $('#mimp').onclick = function () { if (!LU.can('areas', 'c')) return toast('Tidak ada akses tambah area.', 'e'); LU.importAoi(function () { LU.go('map', {}, { noPush: true }); }); };
@@ -4536,7 +4633,7 @@ function northSvg() { return '<svg viewBox="0 0 60 80" width="15mm" height="20mm
 LU.printLayout = function (data, mainMap) {
   var pr = LU.project() || {}, b = LU.brand(), key = 'layout:' + (S.pid || '*');
   var base = { paper: 'A3', orient: 'landscape', title: 'PETA ' + (pr.project_name || 'AREA SURVEI').toUpperCase(), subtitle: [pr.location, pr.client_name].filter(Boolean).join(' — '), sheet: '1 dari 1', author: S.boot.user.full_name, checker: pr.pm_name || '', source: 'Survei foto udara (drone) & GNSS ' + (pr.georef_method || '') + ', ' + LU.today().slice(0, 4), note: 'Koordinat tampilan Web Mercator; data WGS 84.',
-    basemap: 'esri', scale: 0, grid: CALC.utmZoneFromEpsg(pr.crs) ? 'utm' : 'geo', north: true, scalebar: true, inset: true, info: true, logo: true, labels: true, legendTitle: 'LEGENDA', legendCols: 1, legend: null, groups: { 'AOI': true, 'Jalur terbang': true, 'GCP / CP': true, 'Posisi kamera': false, 'Kegiatan lapangan': true }, overlays: {} };
+    basemap: 'esri', scale: 0, grid: CALC.utmZoneFromEpsg(pr.crs) ? 'utm' : 'geo', north: true, scalebar: true, inset: true, info: true, logo: true, labels: true, aoiLabels: LU.mapLabels().aoiLabels || '', flightLabels: !!LU.mapLabels().flightLabels, legendTitle: 'LEGENDA', legendCols: 1, legend: null, groups: { 'AOI': true, 'Jalur terbang': true, 'GCP / CP': true, 'Posisi kamera': false, 'Kegiatan lapangan': true }, overlays: {} };
   var st = Object.assign(base, LU.lsGet(key, {})), sty = LU.lsGet('sty:' + S.pid, {}), L = window.L, map, inset, rect, grp = null, base1 = null, ovl = {}, gridLyr;
   var ovDefs = (LU.OV.list() || []).filter(function (d) { return d.on !== false; });
   ovDefs.forEach(function (d) { if (st.overlays[d.id] === undefined) st.overlays[d.id] = true; });
@@ -4557,7 +4654,8 @@ LU.printLayout = function (data, mainMap) {
     '<h4>Teks</h4><label class="f"><span>Judul</span><input class="inp" data-k="title"></label><label class="f"><span>Subjudul</span><input class="inp" data-k="subtitle"></label><div class="fg"><label class="f"><span>Dibuat oleh</span><input class="inp" data-k="author"></label><label class="f"><span>Diperiksa</span><input class="inp" data-k="checker"></label><label class="f"><span>Lembar</span><input class="inp" data-k="sheet"></label><label class="f"><span>Sumber data</span><input class="inp" data-k="source"></label></div><label class="f"><span>Catatan</span><input class="inp" data-k="note"></label>' +
     '<h4>Peta</h4><div class="fg"><label class="f"><span>Peta dasar</span><select class="inp" data-k="basemap"><option value="esri">Citra satelit (Esri)</option><option value="osm">OpenStreetMap</option><option value="none">Tanpa peta dasar</option></select></label><label class="f"><span>Skala</span><select class="inp" data-k="scale"><option value="0">Bebas (geser/zoom)</option>' + SCALES.map(function (s) { return '<option value="' + s + '">1 : ' + s.toLocaleString('id-ID') + '</option>'; }).join('') + '</select></label><label class="f"><span>Grid koordinat</span><select class="inp" data-k="grid"><option value="geo">Geografis (BT/LS)</option><option value="utm">UTM (meter)</option><option value="none">Tanpa grid</option></select></label></div>' +
     '<div class="row mt"><button class="btn s" id="lpSync">' + ic('map') + 'Samakan dengan peta utama</button><button class="btn s" id="lpFit">' + ic('zoom') + 'Paskan ke data</button><button class="btn s" id="lpZi">+</button><button class="btn s" id="lpZo">−</button></div>' +
-    '<h4>Elemen</h4><div class="lp-chk">' + [['north', 'Panah utara'], ['scalebar', 'Skala batang'], ['inset', 'Peta inset'], ['info', 'Tabel informasi'], ['logo', 'Logo & organisasi'], ['labels', 'Label GCP/CP']].map(function (x) { return '<label class="sw"><input type="checkbox" data-b="' + x[0] + '"> ' + x[1] + '</label>'; }).join('') + '</div>' +
+    '<h4>Elemen</h4><div class="lp-chk">' + [['north', 'Panah utara'], ['scalebar', 'Skala batang'], ['inset', 'Peta inset'], ['info', 'Tabel informasi'], ['logo', 'Logo & organisasi'], ['labels', 'Label GCP/CP'], ['flightLabels', 'Label kode penerbangan']].map(function (x) { return '<label class="sw"><input type="checkbox" data-b="' + x[0] + '"> ' + x[1] + '</label>'; }).join('') + '</div>' +
+    '<label class="f"><span>Label Area/AOI di peta cetak</span><select class="inp" data-k="aoiLabels"><option value="">Tidak dicetak</option><option value="name">Nama area</option><option value="name_ha">Nama area + luas (ha)</option></select></label>' +
     '<h4>Layer dicetak</h4><div class="lp-chk">' + Object.keys(st.groups).map(function (g) { return '<label class="sw"><input type="checkbox" data-g="' + esc(g) + '"' + (st.groups[g] ? ' checked' : '') + '> ' + esc(g) + '</label>'; }).join('') + ovDefs.map(function (d) { return '<label class="sw"><input type="checkbox" data-o="' + d.id + '"' + (st.overlays[d.id] ? ' checked' : '') + '> ' + esc(d.name) + ' <span class="chip">' + d.type + '</span></label>'; }).join('') + '</div>' +
     '<h4>Legenda</h4><div class="fg"><label class="f"><span>Judul legenda</span><input class="inp" data-k="legendTitle"></label><label class="f"><span>Kolom</span><select class="inp" data-k="legendCols"><option value="1">1</option><option value="2">2</option></select></label></div><div id="lpLeg"></div><div class="row mt"><button class="btn s" id="lpLegAdd">' + ic('plus') + 'Item</button><button class="btn s" id="lpLegRe">' + ic('ref') + 'Susun ulang otomatis</button></div>' +
     '</div>';
@@ -4594,11 +4692,12 @@ LU.printLayout = function (data, mainMap) {
       var v = e.value; st[k] = (k === 'scale' || k === 'legendCols') ? +v : v;
       if (k === 'paper' || k === 'orient') return render(true);
       if (k === 'basemap') { st.legend = st.legend.filter(function (i) { return i.key !== 'base'; }); if (v !== 'none') st.legend.push({ id: 'b' + Date.now(), key: 'base', show: true, label: v === 'esri' ? 'Citra satelit (Esri World Imagery)' : 'Peta dasar OpenStreetMap', type: 'raster', color: v === 'esri' ? '#6b8f5e' : '#e5e7eb' }); legendEditor(); return render(true); }
+      if (k === 'aoiLabels') return render(false, true);
       if (k === 'scale') { if (st.scale && map) setScale(st.scale); return; }
       if (k === 'grid') { render(false); return deco(); }
       render(false);
     }, 250); });
-    $$('[data-b]', W).forEach(function (e) { var k = e.getAttribute('data-b'); e.checked = !!st[k]; e.onchange = function () { st[k] = e.checked; render(true, k === 'labels'); }; });
+    $$('[data-b]', W).forEach(function (e) { var k = e.getAttribute('data-b'); e.checked = !!st[k]; e.onchange = function () { st[k] = e.checked; if (k === 'labels' || k === 'flightLabels') return render(false, true); render(true); }; });
     $$('[data-g]', W).forEach(function (e) { e.onchange = function () { st.groups[e.getAttribute('data-g')] = e.checked; st.legend = autoLegend(); legendEditor(); render(true, true); }; });
     $$('[data-o]', W).forEach(function (e) { e.onchange = function () { st.overlays[e.getAttribute('data-o')] = e.checked; st.legend = autoLegend(); legendEditor(); render(true); }; });
     $('#lpLegAdd', W).onclick = function () { st.legend.push({ id: 'c' + Date.now(), label: 'Item baru', type: 'fill', color: '#9333ea', show: true }); legendEditor(); render(false); };
@@ -4627,7 +4726,7 @@ LU.printLayout = function (data, mainMap) {
       if (st.scale) setScale(st.scale);
       setTimeout(function () { map.invalidateSize(); if (inset) inset.invalidateSize(); if (!view && !st.view) fitData(); deco(); }, 60);
     }
-    if (restyle) { if (grp) Object.keys(grp).forEach(function (k) { map.removeLayer(grp[k]); }); var hidden = Object.keys(st.groups).filter(function (g) { return !st.groups[g]; }); grp = LU.projectLayers(L, map, data, sty, { noPopup: true, labels: st.labels, hidden: hidden }).groups; deco(); }
+    if (restyle) { if (grp) Object.keys(grp).forEach(function (k) { map.removeLayer(grp[k]); }); var hidden = Object.keys(st.groups).filter(function (g) { return !st.groups[g]; }); grp = LU.projectLayers(L, map, data, sty, { noPopup: true, labels: st.labels, aoiLabels: st.aoiLabels, flightLabels: st.flightLabels, hidden: hidden }).groups; deco(); }
   }
   function setScale(den) { var c = map.getCenter(), want = den / PX / 1000, z = Math.log(156543.03392804097 * Math.cos(c.lat * Math.PI / 180) / want) / Math.LN2; map.setView(c, z, { animate: false });
     for (var i = 0; i < 3; i++) { var got = mpp(); if (!got) break; map.setView(c, map.getZoom() + Math.log(got / want) / Math.LN2, { animate: false }); } }
