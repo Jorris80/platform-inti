@@ -1,5 +1,5 @@
 /* Mesin server Retail POS v1.5.1 (kode .gs asli) — dijalankan di browser; data diisi dari Supabase oleh supa-api.js.
- * JANGAN diedit tangan: dibangun ulang oleh build.py. Build 2b-20261204 */
+ * JANGAN diedit tangan: dibangun ulang oleh build.py. Build 2c-20261204 */
 /* Layanan Google Apps Script tiruan untuk browser (dipakai mesin Retail POS versi Supabase).
  * Tidak ada Spreadsheet di sini: lapisan data (Db.gs) diganti oleh mesin agar membaca data dari Supabase. */
 (function (G) {
@@ -5345,7 +5345,7 @@ function rposMenuArchive() {
 
 
 /* =====================================================================
- * PENGGANTI LAPISAN DATA (Db.gs) — versi Supabase, Tahap 2b (baca + tulis)
+ * PENGGANTI LAPISAN DATA (Db.gs) — versi Supabase, Tahap 2c (baca + tulis + pengaturan)
  * Deklarasi fungsi di bawah menimpa fungsi bernama sama dari berkas .gs di atas.
  * Data tiap "lembar" diisi oleh supa-api.js dari tabel Supabase (sudah dijaga RLS).
  * ===================================================================== */
@@ -5403,7 +5403,7 @@ function rposInsert_(name, objs) {
   if (!Array.isArray(objs)) objs = [objs];
   if (!objs.length) return;
   if (!RPOS_WRITE) { if (name === 'AuditLog') return objs; throw rposReadOnly_(); }
-  if (!RPOS_SCHEMA[name] || name === 'Users' || name === 'Settings') throw new Error('Data ' + name + ' diubah lewat menu Pengaturan (Tahap 2c).');
+  if (!RPOS_SCHEMA[name] || name === 'Users' || name === 'Settings') throw new Error('Data ' + name + ' tidak bisa diubah dengan cara ini.');
   var memo = RPOS_MEMO['__rows_' + name];
   objs.forEach(function (o) {
     o._r = 1000000000 + (RPOS_SEQ++);
@@ -5417,7 +5417,7 @@ function rposSrcRow_(name, r) { var src = RPOS_STORE[name]; return src && r >= 2
 function rposRecUpd_(name, obj) {
   if (!obj || !obj._r) throw new Error('Baris tidak valid untuk diperbarui (' + name + ')');
   if (!RPOS_WRITE) throw rposReadOnly_();
-  if (name === 'Users' || name === 'Settings') throw new Error('Data ' + name + ' diubah lewat menu Pengaturan (Tahap 2c).');
+  if (name === 'Users' || name === 'Settings') throw new Error('Data ' + name + ' tidak bisa diubah dengan cara ini.');
   var ins = RPOS_INS[name] && RPOS_INS[name][obj._r];
   if (ins) { ins.obj = obj; return obj; }
   var up = RPOS_UPD[name] && RPOS_UPD[name][obj._r];
@@ -5465,11 +5465,22 @@ function rposMatchPin_(pin, outletId) {
   }
   return hit || null;
 }
+/** pengaturan toko: direkam sebagai {t:'set'}; kunci rahasia disimpan server ke brankas */
+function rposSetSetting_(key, value) {
+  if (!RPOS_WRITE) throw rposReadOnly_();
+  var rows = rposRows_('Settings'), now = rposNow_();
+  var row = rows.filter(function (r) { return r.key === key; })[0];
+  if (row) { row.value = value; row.updatedAt = now; } else rows.push({ key: key, value: value, updatedAt: now });
+  RPOS_OPS.push({ t: 'set', e: 'Settings', key: key, value: value });
+  delete RPOS_MEMO.__settings;
+  delete RPOS_MEMO.__lic;
+}
 /** ubah rekaman perubahan menjadi paket untuk rpos_apply (hanya kolom lembar, nilai apa adanya) */
 function rposTakeOps_() {
   var out = [];
   RPOS_OPS.forEach(function (op) {
     if (op.t === 'skip') return;
+    if (op.t === 'set') { out.push({ t: 'set', e: 'Settings', key: op.key, value: op.value }); return; }
     var o = { t: op.t, e: op.e };
     if (op.k) { o.k = op.k; o.rv = op.rv; o.at = op.at; }
     if (op.obj) {

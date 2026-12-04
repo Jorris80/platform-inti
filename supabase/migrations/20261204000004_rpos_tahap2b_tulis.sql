@@ -50,6 +50,22 @@ do $$ declare e record; begin
 end $$;
 
 -- ---------------------------------------------------------------------
+-- 1b. Izin BACA tambahan yang dibutuhkan aturan bisnis saat menyimpan
+--     (aplikasi harus melihat data yang akan ia ubah, mis. penomoran dokumen saat kasir menjual)
+-- ---------------------------------------------------------------------
+drop policy if exists rpos_counters_sel on public.rpos_counters;
+create policy rpos_counters_sel on public.rpos_counters for select to authenticated using (public.is_member(org_id));
+drop policy if exists rpos_journals_sel on public.rpos_journals;
+create policy rpos_journals_sel on public.rpos_journals for select to authenticated
+  using (public.rpos_chk((select public.rpos_ctx()), org_id, outlet_id, array['finance.view', 'debt.manage']));
+drop policy if exists rpos_shop_affiliates_sel on public.rpos_shop_affiliates;
+create policy rpos_shop_affiliates_sel on public.rpos_shop_affiliates for select to authenticated
+  using (public.rpos_chk((select public.rpos_ctx()), org_id, null, array['shop.manage', 'shop.fulfil']));
+drop policy if exists rpos_shop_chats_sel on public.rpos_shop_chats;
+create policy rpos_shop_chats_sel on public.rpos_shop_chats for select to authenticated
+  using (public.rpos_chk((select public.rpos_ctx()), org_id, null, array['shop.chat', 'shop.manage', 'shop.fulfil']));
+
+-- ---------------------------------------------------------------------
 -- 2. Daftar aksi tulis: izin utama (salah satu), fitur paket, tabel yang boleh ditulis
 -- ---------------------------------------------------------------------
 create table if not exists public.rpos_actions (
@@ -106,6 +122,9 @@ insert into public.rpos_actions (action, perms, feature, tables, del) values
   ('shop.affPay',      '{shop.manage}', 'shop', '{ShopAffiliates,Journals}', '{}'),
   ('shop.reviews',     '{shop.manage,shop.view}', 'shop', '{ShopReviews}', '{}'),
   ('mp.skuSave',       '{market.manage}', 'marketplace', '{ShopSkuMap}', '{ShopSkuMap}'),
+  -- pengaturan toko (Tahap 2c)
+  ('settings.save',    '{settings.manage}', null, '{Settings}', '{}'),
+  ('shop.settings',    '{settings.manage}', 'shop', '{Settings}', '{}'),
   -- catatan audit saja (otorisasi PIN, catatan manual, akses ditolak)
   ('pin.verify',       '{pos.sell,pos.approve,sales.void,stock.adjust,customer.manage,ar.collect,shop.fulfil}', null, '{}', '{}'),
   ('audit.note',       '{audit.view}', null, '{}', '{}');
@@ -228,6 +247,34 @@ grant execute on function public.rpos_pin_check(uuid, text, text) to authenticat
 --   p_ops: [{t:'ins', e:'Sales', row:{…bentuk GAS…}}, {t:'upd', e:'Stock', k:{outlet_id,product_id}, rv:3, row:{…}},
 --           {t:'del', e:'ShopSkuMap', k:{id}, rv:1}, {t:'audit', row:{…}}]
 -- ---------------------------------------------------------------------
+-- satu catatan log audit; rantai hash (prevHash → hash) disusun di sini, berurutan per organisasi
+create or replace function public.rpos_audit_append(p_org uuid, r jsonb)
+returns jsonb language plpgsql security definer set search_path = public, extensions as $$
+declare v_head text; v_hash text; v_amt text; v_row jsonb; v_cols text;
+begin
+  insert into rpos_audit_head (org_id, hash, n)
+  select p_org, coalesce((select l.hash from rpos_audit_log l where l.org_id = p_org
+                            and not exists (select 1 from rpos_audit_log b where b.org_id = l.org_id and b.prev_hash = l.hash)
+                          order by l.ts desc nulls last limit 1), 'GENESIS'), 0
+  on conflict (org_id) do nothing;
+  select hash into v_head from rpos_audit_head where org_id = p_org for update;
+  if coalesce(r ->> 'id', '') = '' or coalesce(r ->> 'ts', '') = '' then raise exception 'Catatan audit tidak lengkap.' using hint = 'VALIDATION'; end if;
+  v_amt := case when jsonb_typeof(r -> 'amount') = 'number' then r ->> 'amount' else '0' end;
+  v_hash := encode(extensions.digest(convert_to(array_to_string(array[v_head, r ->> 'id', r ->> 'ts',
+              coalesce(r ->> 'category', ''), coalesce(r ->> 'severity', ''), coalesce(r ->> 'action', ''), coalesce(r ->> 'actor', ''),
+              coalesce(r ->> 'role', ''), coalesce(r ->> 'outletId', ''), coalesce(r ->> 'target', ''), coalesce(r ->> 'description', ''),
+              v_amt, coalesce(r ->> 'meta', '')], '|'), 'UTF8'), 'sha256'), 'hex');
+  r := r || jsonb_build_object('prevHash', v_head, 'hash', v_hash);
+  select jsonb_object_agg(f.col, public.rpos_clean(f.typ, r -> f.src)) into v_row
+    from rpos_fields f where f.ent = 'AuditLog' and r ? f.src and f.src not like '\_%';
+  v_row := v_row || jsonb_build_object('org_id', p_org);
+  select string_agg(format('%I', k), ', ') into v_cols from jsonb_object_keys(v_row) k;
+  execute format('insert into public.rpos_audit_log (%s) select %s from jsonb_populate_record(null::public.rpos_audit_log, $1)', v_cols, v_cols) using v_row;
+  update rpos_audit_head set hash = v_hash, n = n + 1 where org_id = p_org;
+  return jsonb_build_object('id', r ->> 'id', 'prevHash', v_head, 'hash', v_hash);
+end $$;
+revoke execute on function public.rpos_audit_append(uuid, jsonb) from public, anon, authenticated;
+
 create or replace function public.rpos_row_scope_ok(p_ctx jsonb, p_org uuid, p_oc text, p_row jsonb, p_perms text[])
 returns boolean language sql immutable as $$
   select case
@@ -242,8 +289,8 @@ returns jsonb language plpgsql security definer set search_path = public, extens
 declare
   v_uid uuid := auth.uid(); v_ctx jsonb; c jsonb; a record; e record; o jsonb; v_t text; v_ent text; r jsonb; v_row jsonb;
   v_prev jsonb; v_k jsonb; v_rv bigint; v_cols text; v_set text; v_where text; v_wt text; v_line int; v_ret jsonb; v_bad text;
-  v_head text; v_hash text; v_amt text; v_out jsonb := '[]'::jsonb; v_aud jsonb := '[]'::jsonb; v_i int := -1; v_lic jsonb;
-  v_jids text[] := '{}'; v_bal record;
+  v_out jsonb := '[]'::jsonb; v_aud jsonb := '[]'::jsonb; v_i int := -1; v_lic jsonb;
+  v_jids text[] := '{}'; v_bal record; v_key text; v_val text;
 begin
   if v_uid is null then raise exception 'Sesi berakhir. Silakan login kembali.' using hint = 'UNAUTHENTICATED'; end if;
   v_ctx := public.rpos_ctx(); c := v_ctx -> (p_org::text);
@@ -277,27 +324,30 @@ begin
 
     -- ---------------- catatan audit: rantai hash disusun di server
     if v_t = 'audit' then
-      insert into rpos_audit_head (org_id, hash, n)
-      select p_org, coalesce((select l.hash from rpos_audit_log l where l.org_id = p_org
-                                and not exists (select 1 from rpos_audit_log b where b.org_id = l.org_id and b.prev_hash = l.hash)
-                              order by l.ts desc nulls last limit 1), 'GENESIS'), 0
-      on conflict (org_id) do nothing;
-      select hash into v_head from rpos_audit_head where org_id = p_org for update;
-      if coalesce(r ->> 'id', '') = '' or coalesce(r ->> 'ts', '') = '' then raise exception 'Catatan audit tidak lengkap.' using hint = 'VALIDATION'; end if;
-      v_amt := case when jsonb_typeof(r -> 'amount') = 'number' then r ->> 'amount' else '0' end;
-      v_hash := encode(extensions.digest(convert_to(array_to_string(array[v_head, r ->> 'id', r ->> 'ts',
-                  coalesce(r ->> 'category', ''), coalesce(r ->> 'severity', ''), coalesce(r ->> 'action', ''), coalesce(r ->> 'actor', ''),
-                  coalesce(r ->> 'role', ''), coalesce(r ->> 'outletId', ''), coalesce(r ->> 'target', ''), coalesce(r ->> 'description', ''),
-                  v_amt, coalesce(r ->> 'meta', '')], '|'), 'UTF8'), 'sha256'), 'hex');
-      r := r || jsonb_build_object('prevHash', v_head, 'hash', v_hash);
-      select jsonb_object_agg(f.col, public.rpos_clean(f.typ, r -> f.src)) into v_row
-        from rpos_fields f where f.ent = 'AuditLog' and r ? f.src and f.src not like '\_%';
-      v_row := v_row || jsonb_build_object('org_id', p_org);
+      v_ret := public.rpos_audit_append(p_org, r);
+      v_aud := v_aud || jsonb_build_array(v_ret || jsonb_build_object('i', v_i));
+      continue;
+    end if;
 
-      select string_agg(format('%I', k), ', ') into v_cols from jsonb_object_keys(v_row) k;
-      execute format('insert into public.rpos_audit_log (%s) select %s from jsonb_populate_record(null::public.rpos_audit_log, $1)', v_cols, v_cols) using v_row;
-      update rpos_audit_head set hash = v_hash, n = n + 1 where org_id = p_org;
-      v_aud := v_aud || jsonb_build_array(jsonb_build_object('i', v_i, 'id', r ->> 'id', 'prevHash', r ->> 'prevHash', 'hash', v_hash));
+    -- ---------------- pengaturan toko (Tahap 2c): kunci rahasia ke brankas, lainnya ke rpos_settings
+    if v_t = 'set' then
+      if not ('Settings' = any (a.tables)) then
+        raise exception 'Aksi % tidak boleh mengubah pengaturan.', p_action using hint = 'FORBIDDEN';
+      end if;
+      v_key := o ->> 'key';
+      if coalesce(v_key, '') !~ '^[A-Za-z][A-Za-z0-9_]{1,60}$' or v_key in ('licenseKey', 'installDate') then
+        raise exception 'Pengaturan "%" tidak boleh diubah dari aplikasi.', v_key using hint = 'VALIDATION';
+      end if;
+      v_val := case jsonb_typeof(o -> 'value') when 'string' then o ->> 'value' when 'null' then '' when null then '' else (o -> 'value')::text end;
+      if length(v_val) > 500000 then raise exception 'Nilai pengaturan % terlalu besar.', v_key using hint = 'VALIDATION'; end if;
+      if v_key in ('fonnteToken', 'biteshipKey', 'midtransServerKey') then
+        insert into rpos_secrets (org_id, key, value, updated_at) values (p_org, v_key, v_val, now())
+        on conflict (org_id, key) do update set value = excluded.value, updated_at = now();
+      else
+        insert into rpos_settings (org_id, key, value, updated_at) values (p_org, v_key, v_val, now())
+        on conflict (org_id, key) do update set value = excluded.value, updated_at = now();
+      end if;
+      v_out := v_out || jsonb_build_array(jsonb_build_object('i', v_i, 'key', v_key));
       continue;
     end if;
 

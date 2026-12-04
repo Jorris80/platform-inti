@@ -584,10 +584,10 @@ body.sf-mode{background:var(--bg)}
 <div class="toast" id="toast"></div>
 <div id="print-area"></div>
 <!-- Retail POS versi Supabase (Platform Inti) — data dibaca dari Supabase, bukan Apps Script -->
-<script src="supabase.js?v=2b-20261204"></script>
-<script src="config.js?v=2b-20261204"></script>
-<script src="engine.js?v=2b-20261204"></script>
-<script src="supa-api.js?v=2b-20261204"></script>
+<script src="supabase.js?v=2c-20261204"></script>
+<script src="config.js?v=2c-20261204"></script>
+<script src="engine.js?v=2c-20261204"></script>
+<script src="supa-api.js?v=2c-20261204"></script>
 <script>
 /* ---- Mesin hitung (identik dengan Calc.gs di server) ---- */
 function RPOS_calcCart(cart, ctx) {
@@ -4866,9 +4866,10 @@ SETTINGS.users = function (el) {
     var sel = String(u.outletIds || '').split(',');
     var m = modal({
       title: u.id ? 'Ubah Pengguna' : 'Pengguna Baru', size: 'wide',
-      body: '<form id="uf" class="col"><div class="grid2"><label class="f">Nama lengkap<input class="input" name="fullName" value="' + esc(u.fullName || '') + '" required></label><label class="f">Username<input class="input" name="username" autocapitalize="off" value="' + esc(u.username || '') + '" required></label></div>' +
+      body: '<form id="uf" class="col"><div class="grid2"><label class="f">Nama lengkap<input class="input" name="fullName" value="' + esc(u.fullName || '') + '" required></label><label class="f">' + (IS_SUPA ? 'Email (akun Platform Inti)' : 'Username') + '<input class="input" name="username"' + (IS_SUPA ? ' type="email" placeholder="' + (u.linked === false ? 'email untuk akun lama ' + esc(u.username) : 'nama@contoh.com') + '"' : '') + ' autocapitalize="off" value="' + esc(IS_SUPA && u.linked === false ? '' : (u.username || '')) + '" required></label></div>' +
         '<div class="grid2"><label class="f">Peran<select class="input" name="role">' + opts(Object.keys(roles).filter(function (k) { return k !== 'SUPER_ADMIN' || st.user.role === 'SUPER_ADMIN'; }).map(function (k) { return { id: k, name: roles[k] }; }), u.role) + '</select></label>' +
-        '<label class="f">' + (u.id ? 'Kata sandi baru (kosongkan bila tetap)' : 'Kata sandi (min. 6)') + '<input class="input" type="password" name="password" autocomplete="new-password"></label></div>' +
+        (IS_SUPA ? '<div class="f faint" style="font-size:12.5px;align-self:end">Kata sandi milik orangnya sendiri. Email harus sudah <b>terdaftar di Platform Inti</b>; bila belum anggota organisasi, ia ditambahkan otomatis (hanya untuk Retail POS).' + (u.linked === false ? ' Menyimpan formulir ini <b>menautkan akun lama</b> (riwayat & PIN ikut).' : '') + '</div></div>'
+          : '<label class="f">' + (u.id ? 'Kata sandi baru (kosongkan bila tetap)' : 'Kata sandi (min. 6)') + '<input class="input" type="password" name="password" autocomplete="new-password"></label></div>') +
         '<label class="f">PIN supervisor 6 digit (khusus Kepala Toko ke atas)<input class="input" name="pin" inputmode="numeric" maxlength="6" placeholder="' + (u.hasPin ? 'sudah diatur — isi untuk mengganti' : 'belum diatur') + '"></label>' +
         '<div class="f"><span style="font-size:12.5px;font-weight:600;color:var(--ink-2)">Outlet yang ditugaskan</span><div class="row wrap">' + st.boot.allOutlets.map(function (o) { return '<label class="chk"><input type="checkbox" data-o="' + o.id + '"' + (sel.indexOf(o.id) >= 0 || String(u.outletIds) === '*' ? ' checked' : '') + '> ' + esc(o.name) + '</label>'; }).join('') + '</div></div>' +
         '<label class="chk"><input type="checkbox" name="active"' + (u.active === false || u.active === 'FALSE' ? '' : ' checked') + '> Aktif</label></form>',
@@ -4901,7 +4902,7 @@ SETTINGS.device = function (el) {
     '<div class="faint" style="font-size:12px">Pintasan: <span class="kbd">F2</span> cari produk · <span class="kbd">F9</span> bayar · scanner USB/Bluetooth langsung terbaca di layar Kasir.</div></div>' +
     '<div class="card col gap-lg"><h3>Akun saya</h3><div>' + esc(st.user.fullName) + ' · <span class="faint">' + esc(st.user.roleLabel) + '</span></div>' +
     '<form id="pwF" class="col"><input class="input" type="password" name="oldPassword" placeholder="Kata sandi lama" required><input class="input" type="password" name="newPassword" placeholder="Kata sandi baru (min. 6)" required minlength="6">' +
-    (st.user.hasPin ? '<input class="input" name="pin" inputmode="numeric" maxlength="6" placeholder="PIN supervisor baru (wajib diisi ulang)">' : '') + '<button class="btn">Ganti kata sandi</button></form>' +
+    (st.user.hasPin && !IS_SUPA ? '<input class="input" name="pin" inputmode="numeric" maxlength="6" placeholder="PIN supervisor baru (wajib diisi ulang)">' : '') + '<button class="btn">Ganti kata sandi</button></form>' +
     '<h3>Sinkronisasi</h3><div class="row wrap"><span class="badge ' + (st.online ? 'ok' : 'bad') + '">' + (st.online ? 'Online' : 'Offline') + '</span><span class="badge">' + st.queue.length + ' antrean</span><span class="badge">' + st.localSales.length + ' struk lokal</span></div>' +
     '<div class="row wrap"><button class="btn" onclick="showSyncPanel()">' + ic('refresh') + 'Detail antrean</button><button class="btn danger" id="dvClr">Bersihkan cache perangkat</button></div></div></div>';
   paintInstallButtons();
@@ -4917,7 +4918,7 @@ SETTINGS.device = function (el) {
   };
   $('#dvClr').onclick = function () {
     if (st.queue.length) return toast('Tidak bisa: masih ada ' + st.queue.length + ' data belum tersinkron', 'bad', 5000);
-    confirmBox('Bersihkan cache?', 'Data katalog lokal & struk lokal dihapus dari perangkat ini (data di Google Sheets aman). Anda perlu login ulang.', 'Bersihkan', true).then(function (y) {
+    confirmBox('Bersihkan cache?', 'Data katalog lokal & struk lokal dihapus dari perangkat ini (data di ' + (IS_SUPA ? 'server' : 'Google Sheets') + ' aman). Anda perlu login ulang.', 'Bersihkan', true).then(function (y) {
       if (!y) return;
       Promise.all([kv.del('boot'), kv.del('localSales'), kv.del('held')]).then(function () { st.localSales = []; st.held = []; logout(); });
     });
@@ -4929,11 +4930,12 @@ SETTINGS.notif = function (el) {
     '<h3>Laporan harian otomatis</h3><p class="faint" style="margin:0;font-size:12.5px">Dikirim setiap hari oleh pemicu Apps Script. Ubah jam lalu jalankan menu "Retail POS › Pasang ulang pemicu" di Google Sheet.</p>' +
     '<div class="grid2"><label class="f">Jam kirim (0–23)<input class="input" type="number" min="0" max="23" name="dailyReportHour" value="' + s.dailyReportHour + '"></label><label class="f">Email pemilik<input class="input" type="email" name="reportEmail" value="' + esc(s.reportEmail) + '"></label></div>' +
     '<div class="grid2"><label class="f">Token Fonnte (WhatsApp)<input class="input" name="fonnteToken" value="' + esc(s.fonnteToken) + '" autocomplete="off"></label><label class="f">No. WA pemilik<input class="input" name="ownerWa" value="' + esc(s.ownerWa) + '" placeholder="0812…"></label></div>' +
-    '<h3>Backup</h3><div class="row wrap"><button type="button" class="btn" id="bkNow">' + ic('download') + 'Backup sekarang ke Google Drive</button><span class="faint" style="font-size:12.5px">Backup otomatis mingguan (Minggu) untuk paket Enterprise.</span></div>' +
-    (can('license.manage') ? '<h3>Arsip data lama</h3><p class="faint" style="margin:0;font-size:12.5px">Google Sheets dibatasi 10 juta sel (±40.000 transaksi). Pindahkan transaksi lama ke spreadsheet arsip terpisah; saldo stok & master data tetap.</p><div class="row wrap"><input class="input" type="date" id="arcD" value="' + dateAdd(today(), -365) + '" style="width:auto"><button type="button" class="btn" id="arcGo">Arsipkan transaksi sebelum tanggal ini</button></div>' : '') +
-    '<h3>Lisensi server (opsional)</h3><label class="f">URL LicenseServer penyedia<input class="input mono" name="licenseServerUrl" value="' + esc(s.licenseServerUrl) + '" placeholder="diisi oleh penyedia aplikasi"></label>',
+    (IS_SUPA ? '<div class="alert" style="font-size:12.5px">Pengiriman laporan & WhatsApp otomatis aktif di Tahap 3; token dan nomor sudah bisa disimpan sekarang (token disimpan di brankas server dan tidak bisa dibaca balik).</div><h3>Backup</h3><p class="faint" style="margin:0;font-size:12.5px">Data tersimpan di database Supabase. Backup harian diatur di dasbor Supabase (Database › Backups, paket Pro), atau unduh CSV dari menu Laporan.</p>'
+      : '<h3>Backup</h3><div class="row wrap"><button type="button" class="btn" id="bkNow">' + ic('download') + 'Backup sekarang ke Google Drive</button><span class="faint" style="font-size:12.5px">Backup otomatis mingguan (Minggu) untuk paket Enterprise.</span></div>') +
+    (can('license.manage') && !IS_SUPA ? '<h3>Arsip data lama</h3><p class="faint" style="margin:0;font-size:12.5px">Google Sheets dibatasi 10 juta sel (±40.000 transaksi). Pindahkan transaksi lama ke spreadsheet arsip terpisah; saldo stok & master data tetap.</p><div class="row wrap"><input class="input" type="date" id="arcD" value="' + dateAdd(today(), -365) + '" style="width:auto"><button type="button" class="btn" id="arcGo">Arsipkan transaksi sebelum tanggal ini</button></div>' : '') +
+    (IS_SUPA ? '' : '<h3>Lisensi server (opsional)</h3><label class="f">URL LicenseServer penyedia<input class="input mono" name="licenseServerUrl" value="' + esc(s.licenseServerUrl) + '" placeholder="diisi oleh penyedia aplikasi"></label>'),
     ['dailyReportHour', 'reportEmail', 'fonnteToken', 'ownerWa', 'licenseServerUrl']);
-  $('#bkNow').onclick = function () { run($('#bkNow'), api('backup.now', {})).then(function (r) { toast('Backup dibuat: ' + r.name, 'ok', 5000); }); };
+  if ($('#bkNow')) $('#bkNow').onclick = function () { run($('#bkNow'), api('backup.now', {})).then(function (r) { toast('Backup dibuat: ' + r.name, 'ok', 5000); }); };
   var ag = $('#arcGo'); if (ag) ag.onclick = function () {
     var d = $('#arcD').value;
     confirmBox('Arsipkan data?', 'Transaksi sebelum <b>' + fmtD(d) + '</b> dipindahkan ke spreadsheet arsip baru di Google Drive dan dihapus dari sheet aktif. Disarankan backup dulu.', 'Arsipkan', true).then(function (y) {
@@ -4949,7 +4951,8 @@ SETTINGS.license = function (el) {
   ['ENTERPRISE', 'Enterprise', 'Rp4.900.000 sekali bayar (≤10 outlet) + perpanjangan update Rp990.000/thn', ['Outlet & pengguna tak terbatas*', 'Jurnal & neraca saldo', 'Verifikasi rantai audit', 'Konsolidasi multi-outlet', 'Integrasi marketplace (Shopee, Tokopedia/TikTok Shop, Lazada, Blibli)', 'Backup otomatis', 'Tanpa label "Powered by"']]];
   el.innerHTML = '<div class="card mb"><div class="row wrap between"><div><div class="faint">Paket aktif</div><h2>' + esc(l.label) + '</h2><div class="faint" style="font-size:12.5px">' + (l.holder ? 'a.n. ' + esc(l.holder) + ' · ' : '') + (l.expires ? 'berlaku s/d ' + fmtD(l.expires) : (l.source === 'trial' ? 'sisa uji coba ' + l.trialDaysLeft + ' hari' : (l.source === 'key' ? 'tanpa batas waktu' : ''))) + (l.expiredKey ? ' · <span style="color:var(--bad)">kunci kedaluwarsa ' + fmtD(l.expiredKey) + '</span>' : '') + '</div></div>' +
     '<div class="faint" style="font-size:12.5px">Batas: ' + lim(l.limits.outlets) + ' outlet · ' + lim(l.limits.users) + ' pengguna · ' + lim(l.limits.products) + ' produk</div></div>' +
-    (can('license.manage') ? '<div class="row mt"><input class="input mono grow" id="lk" placeholder="Tempel kunci lisensi RPOS1.…"><button class="btn primary" id="lkGo">Aktifkan</button></div>' : '') + '</div>' +
+    (IS_SUPA ? '<div class="alert mt" style="font-size:12.5px">Lisensi versi Supabase diatur oleh pemilik platform di <b>Platform Inti</b> (paket: Uji coba = Enterprise, Basic = Lite, Pro, Enterprise). Hubungi penyedia untuk memperpanjang atau menaikkan paket.</div>'
+      : can('license.manage') ? '<div class="row mt"><input class="input mono grow" id="lk" placeholder="Tempel kunci lisensi RPOS1.…"><button class="btn primary" id="lkGo">Aktifkan</button></div>' : '') + '</div>' +
     '<div class="grid3">' + T.map(function (t) {
       var on = l.tier === t[0];
       return '<div class="card" style="' + (on ? 'border-color:var(--brand);box-shadow:0 0 0 2px var(--brand-soft)' : '') + '"><div class="row between"><h3>' + t[1] + '</h3>' + (on ? '<span class="badge ok">Aktif</span>' : '') + '</div><div class="mt" style="font-weight:700">' + t[2] + '</div><ul style="padding-left:18px;font-size:13px">' + t[3].map(function (x) { return '<li>' + x + '</li>'; }).join('') + '</ul></div>';
