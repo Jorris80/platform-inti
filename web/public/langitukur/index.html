@@ -256,7 +256,7 @@ var APP_META = {
   name: 'LangitUkur',
   subtitle: 'Drone Survey Enterprise',
   version: '1.2.1',
-  build: '2026.12.04',
+  build: '2026.12.05',
   schemaVersion: 3
 };
 
@@ -1428,7 +1428,7 @@ function resetPassword_(s, uid, pw) {
   touch_(s, upd); writeRow_('users', upd, false); audit_(s, 'RESET_PW', 'users', uid, ''); return { ok: true };
 }
 function profileSave_(s, p) {
-  var u = clone_(s.user); delete u._row;
+  var u = clone_(findById_('users', s.uid) || s.user); delete u._row;
   ['full_name', 'phone', 'position'].forEach(function (k) { if (p[k] !== undefined) u[k] = String(p[k]).slice(0, 200); });
   if (p.photo !== undefined) { if (String(p.photo).length > 400000) err_('Foto terlalu besar (maks ±300 KB setelah kompresi).', 'VALIDATION'); u.photo = p.photo; }
   validate_('users', u); touch_(s, u); writeRow_('users', u, false); audit_(s, 'PROFILE', 'users', s.uid, '');
@@ -2422,7 +2422,12 @@ G.writeRow_ = function (t, obj, isNew) {
   var res = clone_(o); return res;
 };
 function strip(o) { var r = {}; for (var k in o) if (k !== '_row') r[k] = o[k]; return r; }
-G.getSession_ = function () { if (!E.sess) err_('Sesi tidak ada. Silakan login.', 'AUTH'); return (MEMO.sess = E.sess); };
+G.getSession_ = function () {
+  if (!E.sess) err_('Sesi tidak ada. Silakan login.', 'AUTH');
+  /* selalu pakai baris pengguna TERBARU (bukan salinan saat login) — agar simpan foto tidak menimpa No. WA/jabatan yang baru disimpan */
+  var cur = (E.store.users || []).find(function (r) { return r.id === E.sess.uid && !r.deleted; }); if (cur) E.sess.user = cur;
+  return (MEMO.sess = E.sess);
+};
 G.readRows_ = function (t) { return E.store[t] || (E.store[t] = []); };
 G.licenseStatus_ = function () { return MEMO.lic || (MEMO.lic = E.license()); };
 G.can_ = function (s, mod, act) { if (E.stage === '2a' && act !== 'v') return false; return String(E.perms[mod] || '').indexOf(act) >= 0; };
@@ -3806,7 +3811,7 @@ LU.V.profile = function (main) {
   var savePhoto = function (ph) { return rpc('profileSave', { photo: ph }).then(function (r) { S.boot.user = r.user; LU.IDB.set('kv', 'boot', S.boot); LU.renderShell(); LU.go('profile', {}, { noPush: true }); toast('Foto diperbarui', 's'); }).catch(function (e) { toast(e.message, 'e'); }); };
   $('#pup').onclick = function () { var i = document.createElement('input'); i.type = 'file'; i.accept = 'image/*'; i.onchange = function () { LU.compressImage(i.files[0], 320, 'image/jpeg', 0.82).then(savePhoto).catch(function (e) { toast(e.message, 'e'); }); }; i.click(); };
   if ($('#pdel')) $('#pdel').onclick = function () { savePhoto(''); };
-  $('#pf').onsubmit = function (e) { e.preventDefault(); rpc('profileSave', Object.fromEntries(new FormData(e.target).entries())).then(function (r) { S.boot.user = r.user; LU.renderShell(); LU.go('profile', {}, { noPush: true }); toast('Profil tersimpan', 's'); }).catch(function (x) { toast(x.message, 'e'); }); };
+  $('#pf').onsubmit = function (e) { e.preventDefault(); rpc('profileSave', Object.fromEntries(new FormData(e.target).entries())).then(function (r) { S.boot.user = r.user; LU.IDB.set('kv', 'boot', S.boot); LU.renderShell(); LU.go('profile', {}, { noPush: true }); toast('Profil tersimpan', 's'); }).catch(function (x) { toast(x.message, 'e'); }); };
   $('#cpf').onsubmit = function (e) { e.preventDefault(); rpc('changePassword', Object.fromEntries(new FormData(e.target).entries())).then(function () { toast('Password diganti', 's'); e.target.reset(); }).catch(function (x) { toast(x.message, 'e'); }); };
   if ($('#mfon')) $('#mfon').onclick = function () { rpc('mfaSetup', {}).then(function (m) { LU.modal({ title: 'Aktifkan MFA', body: '<ol><li>Buka aplikasi authenticator (Google Authenticator, Microsoft Authenticator, Aegis, dll.).</li><li>' + (m.qr ? 'Pindai kode QR berikut, <b>atau</b> masukkan kunci manual (tipe berbasis waktu):' : 'Tambah akun → masukkan kunci manual berikut (tipe berbasis waktu):') + '</li></ol>' + (m.qr ? '<div style="text-align:center"><img alt="Kode QR MFA" id="mqr" src="' + esc(m.qr) + '" style="width:200px;height:200px;background:#fff;padding:8px;border-radius:8px"></div>' : '') + '<div class="card" style="font-family:monospace;word-break:break-all;font-size:16px">' + esc(m.secret.replace(/(.{4})/g, '$1 ')) + '</div><p><a href="' + esc(m.uri) + '">Buka langsung di aplikasi authenticator (perangkat ini)</a></p><label class="f"><span>Masukkan 6 digit kode dari aplikasi</span><input class="inp" id="mc" inputmode="numeric" maxlength="6"></label>', actions: [{ label: 'Verifikasi & aktifkan', cls: 'p', fn: function (c, w) { rpc('mfaEnable', { code: $('#mc', w).value }).then(function () { c(); toast('MFA aktif', 's'); LU.reboot(); }).catch(function (e) { toast(e.message, 'e'); }); } }] }); }); };
   if ($('#mfoff')) $('#mfoff').onclick = function () { var sp = LU.MODE === 'supa'; LU.prompt('Nonaktifkan MFA', sp ? 'Masukkan kode 6 digit dari aplikasi authenticator' : 'Masukkan password Anda').then(function (pw) { if (pw) rpc('mfaDisable', sp ? { code: pw.trim() } : { password: pw }).then(function () { toast('MFA dinonaktifkan'); LU.reboot(); }).catch(function (e) { toast(e.message, 'e'); }); }); };
