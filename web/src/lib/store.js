@@ -49,7 +49,10 @@ export async function loadContext() {
   }
 
   const lastOrg = localStorage.getItem('activeOrg');
-  selectOrg(state.orgs.find((o) => o.id === lastOrg)?.id || state.orgs[0]?.id);
+  // Tanpa pilihan terakhir: utamakan organisasi milik sendiri (owner), bukan organisasi tempat ia sekadar anggota
+  selectOrg(state.orgs.find((o) => o.id === lastOrg)?.id
+    || state.orgs.find((o) => o.role === 'owner')?.id
+    || state.orgs[0]?.id);
 }
 
 export function selectOrg(orgId) {
