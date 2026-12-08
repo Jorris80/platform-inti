@@ -77,6 +77,7 @@ main{grid-area:main;position:relative;overflow:hidden}
 .dp-head{display:flex;gap:8px;align-items:flex-start}.dp-title{flex:1;min-width:0}.dp-title b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .dp-badges{display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex:none}.dp-col{min-height:30px;width:30px;min-width:30px;font-size:16px}
 .draw-panel.collapsed .dp-x,.draw-panel.collapsed .dp-info{display:none!important}
+.dp-gps{padding:6px 8px;margin:6px 0;border-radius:8px;background:var(--panel-2);border:1px solid var(--line);line-height:1.5}.dp-gps .dot{display:inline-block;margin-right:6px;vertical-align:middle}
 .draw-panel{position:absolute;left:50%;transform:translateX(-50%);bottom:24px;z-index:6;background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);padding:10px 12px;display:flex;flex-direction:column;gap:8px;max-width:calc(100% - 20px);width:560px}
 .layer-panel{position:absolute;right:62px;top:64px;z-index:7;width:320px;max-width:calc(100% - 80px);max-height:calc(100% - 90px);overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);padding:14px}
 .layer-panel h4{margin:12px 0 6px;font-size:13px;text-transform:uppercase;letter-spacing:.4px;color:var(--muted)}
@@ -276,9 +277,9 @@ table.t td.num,table.t th.num{width:1%;text-align:right;color:var(--muted)}
 <div id="toasts"></div>
 <noscript>Aplikasi ini membutuhkan JavaScript.</noscript>
 
-<script src="config.js?v=3-1"></script>
-<script src="supabase.js?v=3-1"></script>
-<script src="supa-api.js?v=3-1"></script>
+<script src="config.js?v=4-1"></script>
+<script src="supabase.js?v=4-1"></script>
+<script src="supa-api.js?v=4-1"></script>
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js" crossorigin="anonymous"></script>
 <script src="https://unpkg.com/pmtiles@3.2.1/dist/pmtiles.js" crossorigin="anonymous"></script>
 <script>
@@ -1028,7 +1029,7 @@ var LEGAL_EN = {
  * Mode: 'gas' (HtmlService/google.script.run), 'remote' (PWA GitHub Pages -> fetch Web App), 'demo' (backend emulasi di browser).
  */
 'use strict';
-var APP_VERSION = '1.10.3', APP_BUILD = '2026-11-18';
+var APP_VERSION = '1.11.0', APP_BUILD = '2026-12-09';
 /** Keterangan sumber posisi fitur: GPS titik, rekam jejak GPS, campuran, atau digitasi manual. */
 function posSource(f, short) {
   var g = f.gps || {}, n = g.samples || 0, acc = g.accuracy ? '±' + fmtNum(g.accuracy, 1) + ' m' : '';
@@ -1504,6 +1505,24 @@ var MediaCache = {
   }
 };
 
+// ======================================================= ELEVASI (mdpl)
+/** Tinggi GPS → meter di atas permukaan laut (mdpl). Browser Android/desktop memberi tinggi di atas elipsoid WGS84,
+ *  jadi dikurangi undulasi geoid EGM96 (grid 0,5° wilayah Indonesia, 90–145° BT, 15° LS–10° LU). iOS sudah memberi mdpl. */
+var Elev = {
+  /** Cap waktu GPS versi ini diakhiri '+00:00' (bukan 'Z') = penanda altitude sudah mdpl. Data lama ('Z') menyimpan tinggi elipsoid mentah → dikoreksi saat tampil. */
+  stamp: function () { return new Date().toISOString().replace('Z', '+00:00'); },
+  G: { L0: 90, B0: -15, ST: 0.5, nx: 111, ny: 51, b64: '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' }, _v: null,
+  ios: /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1),
+  grid: function () { if (Elev._v) return Elev._v; var b = atob(Elev.G.b64), v = new Int16Array(b.length / 2); for (var k = 0; k < v.length; k++) { var x = b.charCodeAt(2 * k) | (b.charCodeAt(2 * k + 1) << 8); v[k] = x > 32767 ? x - 65536 : x; } return (Elev._v = v); },
+  /** Undulasi geoid (m) di lat/lon; null di luar cakupan grid. */
+  N: function (lat, lon) { var G = Elev.G, x = (lon - G.L0) / G.ST, y = (lat - G.B0) / G.ST; if (!(x >= 0 && y >= 0 && x <= G.nx - 1 && y <= G.ny - 1)) return null; var v = Elev.grid(), i = Math.min(Math.floor(x), G.nx - 2), j = Math.min(Math.floor(y), G.ny - 2), fx = x - i, fy = y - j, g = function (a, b) { return v[b * G.nx + a] / 10; }; return g(i, j) * (1 - fx) * (1 - fy) + g(i + 1, j) * fx * (1 - fy) + g(i, j + 1) * (1 - fx) * fy + g(i + 1, j + 1) * fx * fy; },
+  /** Tinggi mentah dari perangkat → mdpl (1 desimal); null bila perangkat tidak memberi tinggi. */
+  mdpl: function (alt, lat, lon) { if (alt === null || alt === undefined || alt === '' || !isFinite(alt)) return null; var h = Number(alt); if (!Elev.ios) { var n = Elev.N(lat, lon); if (n !== null) h -= n; } return Math.round(h * 10) / 10; },
+  /** Elevasi mdpl sebuah fitur titik (null bila tidak ada). */
+  of: function (f) { var g = f && f.gps; if (!g || g.altitude === null || g.altitude === undefined || !isFinite(g.altitude) || !f.geometry || f.geometry.type !== 'Point') return null; var a = Number(g.altitude); if (!/\+00:00$/.test(String(g.timestamp || ''))) { var c = f.geometry.coordinates, n = Elev.N(c[1], c[0]); if (n !== null) a = Math.round((a - n) * 10) / 10; } return a; },
+  text: function (m) { return m === null || m === undefined || !isFinite(m) ? '' : fmtNum(m, 1) + ' mdpl'; }
+};
+
 // ======================================================= GPS
 var GPS = {
   watch: null, pos: null, err: '', follow: false, track: false, trackLast: null,
@@ -1512,7 +1531,7 @@ var GPS = {
     if (GPS.watch !== null) return;
     GPS.err = '';
     GPS.watch = navigator.geolocation.watchPosition(function (p) {
-      GPS.pos = { lon: p.coords.longitude, lat: p.coords.latitude, acc: p.coords.accuracy, alt: p.coords.altitude, ts: p.timestamp };
+      GPS.pos = { lon: p.coords.longitude, lat: p.coords.latitude, acc: p.coords.accuracy, alt: Elev.mdpl(p.coords.altitude, p.coords.latitude, p.coords.longitude), altAcc: p.coords.altitudeAccuracy, ts: p.timestamp };
       // arah gerak dari GPS (course) dipakai bila kompas tidak tersedia & perangkat bergerak
       if (p.coords.heading !== null && isFinite(p.coords.heading) && (p.coords.speed || 0) > 0.7) { GPS.course = p.coords.heading; GPS.courseTs = Date.now(); GPS.checkCompass(p.coords); }
       GPS.err = ''; GPS.chip(); MapView.drawGps();
@@ -1603,23 +1622,36 @@ var GPS = {
       dot.className = 'dot ' + (stale || acc > 15 ? (acc > 30 || stale ? 'off' : 'warn') : '');
       var u = Geo.toUTM(GPS.pos.lon, GPS.pos.lat);
       var hd = GPS.dir();
-      lbl.textContent = '±' + fmtNum(acc, 1) + ' m · ' + (stale ? 'posisi lama ' + a + ' dtk' : a + ' dtk') + (hd !== null ? ' · ' + Math.round(hd) + '° ' + GPS.compassName(hd) + (GPS.cmpBad || GPS.heading === null || Date.now() - (GPS.headingTs || 0) >= 3000 ? ' (arah gerak)' : '') : '') + ' · ' + GPS.pos.lat.toFixed(6) + ', ' + GPS.pos.lon.toFixed(6) + ' · UTM ' + u.zone + u.hemi + ' X ' + Math.round(u.easting) + ' Y ' + Math.round(u.northing);
+      lbl.textContent = '±' + fmtNum(acc, 1) + ' m · ' + (GPS.pos.alt !== null && GPS.pos.alt !== undefined ? Elev.text(GPS.pos.alt) + ' · ' : '') + (stale ? 'posisi lama ' + a + ' dtk' : a + ' dtk') + (hd !== null ? ' · ' + Math.round(hd) + '° ' + GPS.compassName(hd) + (GPS.cmpBad || GPS.heading === null || Date.now() - (GPS.headingTs || 0) >= 3000 ? ' (arah gerak)' : '') : '') + ' · ' + GPS.pos.lat.toFixed(6) + ', ' + GPS.pos.lon.toFixed(6) + ' · UTM ' + u.zone + u.hemi + ' X ' + Math.round(u.easting) + ' Y ' + Math.round(u.northing);
     }
     var b = $('#btn-gps'); if (b) b.classList.toggle('on', GPS.watch !== null);
+    GPS.live();
   },
+  /** Strip status GPS di panel rekam: akurasi horizontal, elevasi mdpl, umur posisi. */
+  liveHtml: function () {
+    if (GPS._smp) return '<span class="dot warn"></span> Merata-rata GPS: ' + GPS._smp.n + ' sampel · saat ini <b>±' + fmtNum(GPS._smp.acc, 1) + ' m</b>' + (isFinite(GPS._smp.best) ? ' · terbaik ±' + fmtNum(GPS._smp.best, 1) + ' m' : '');
+    if (GPS.watch === null) return '<span class="dot off"></span> GPS mati — tekan tombol GPS untuk melihat akurasi & elevasi';
+    if (GPS.err) return '<span class="dot off"></span> ' + esc(GPS.err);
+    if (!GPS.pos) return '<span class="dot warn"></span> Mencari sinyal GPS…';
+    var a = GPS.age(), acc = GPS.pos.acc, stale = a > 10, cls = stale || acc > 30 ? 'off' : (acc > 15 ? 'warn' : '');
+    return '<span class="dot ' + cls + '"></span> Akurasi GPS <b>±' + fmtNum(acc, 1) + ' m</b> · ' + (GPS.pos.alt !== null && GPS.pos.alt !== undefined ? 'Elevasi <b>' + Elev.text(GPS.pos.alt) + '</b>' + (GPS.pos.altAcc ? ' (±' + fmtNum(GPS.pos.altAcc, 0) + ' m)' : '') : 'Elevasi tidak tersedia di perangkat ini') + ' · ' + (stale ? 'posisi lama ' + a + ' dtk' : a + ' dtk');
+  },
+  live: function () { $$('[data-gpslive]').forEach(function (el) { el.innerHTML = GPS.liveHtml(); }); },
   /** Rata-rata beberapa sampel GPS untuk titik (tidak mengklaim akurasi survei presisi). */
   sample: function (seconds) {
     return new Promise(function (res, rej) {
       if (!navigator.geolocation) return rej(new Error('GPS tidak tersedia.'));
       var pts = [], end = Date.now() + seconds * 1000;
-      var w = navigator.geolocation.watchPosition(function (p) { if (p.coords.accuracy <= 100) pts.push(p.coords); if (Date.now() > end) fin(); }, function (e) { navigator.geolocation.clearWatch(w); rej(new Error(e.code === 1 ? 'Izin lokasi ditolak.' : 'GPS tidak mendapatkan posisi.')); }, { enableHighAccuracy: true, maximumAge: 0, timeout: (seconds + 15) * 1000 });
+      GPS._smp = { n: 0, acc: NaN, best: Infinity }; GPS.live();
+      var w = navigator.geolocation.watchPosition(function (p) { if (p.coords.accuracy <= 100) pts.push(p.coords); if (GPS._smp) { GPS._smp.n = pts.length; GPS._smp.acc = p.coords.accuracy; GPS._smp.best = Math.min(GPS._smp.best, p.coords.accuracy <= 100 ? p.coords.accuracy : Infinity); GPS.live(); } if (Date.now() > end) fin(); }, function (e) { navigator.geolocation.clearWatch(w); GPS._smp = null; GPS.live(); rej(new Error(e.code === 1 ? 'Izin lokasi ditolak.' : 'GPS tidak mendapatkan posisi.')); }, { enableHighAccuracy: true, maximumAge: 0, timeout: (seconds + 15) * 1000 });
       var timer = setTimeout(fin, (seconds + 12) * 1000);
       function fin() {
-        clearTimeout(timer); navigator.geolocation.clearWatch(w);
+        clearTimeout(timer); navigator.geolocation.clearWatch(w); GPS._smp = null; GPS.live();
         if (!pts.length) return rej(new Error('Tidak ada sampel GPS dengan akurasi ≤ 100 m.'));
         var wsum = 0, lon = 0, lat = 0, best = Infinity;
         pts.forEach(function (c) { var wt = 1 / Math.max(1, c.accuracy * c.accuracy); wsum += wt; lon += c.longitude * wt; lat += c.latitude * wt; best = Math.min(best, c.accuracy); });
-        res({ lon: lon / wsum, lat: lat / wsum, accuracy: best, altitude: pts[pts.length - 1].altitude, samples: pts.length, timestamp: new Date().toISOString(), source: 'device-avg' });
+        var al = pts.map(function (c) { return Elev.mdpl(c.altitude, c.latitude, c.longitude); }).filter(function (x) { return x !== null; }).sort(function (a, b) { return a - b; });
+        res({ lon: lon / wsum, lat: lat / wsum, accuracy: best, altitude: al.length ? al[Math.floor(al.length / 2)] : null, samples: pts.length, timestamp: Elev.stamp(), source: 'device-avg' });
       }
     });
   },
@@ -2111,7 +2143,7 @@ var Draw = {
   },
   add: function (p, fromGps) {
     if (!Draw.mode) return;
-    if (Draw.mode === 'Point') { Draw.coords = [p]; Draw.render(); Draw.finish(fromGps ? { accuracy: GPS.pos && GPS.pos.acc, altitude: GPS.pos && GPS.pos.alt, timestamp: new Date().toISOString(), source: 'device', samples: 1 } : null); return; }
+    if (Draw.mode === 'Point') { Draw.coords = [p]; Draw.render(); Draw.finish(fromGps ? { accuracy: GPS.pos && GPS.pos.acc, altitude: GPS.pos && GPS.pos.alt, timestamp: Elev.stamp(), source: 'device', samples: 1 } : null); return; }
     Draw.coords.push(p); (Draw.src = Draw.src || []).push(fromGps ? Math.round(((GPS.pos && GPS.pos.acc) || 0) * 10) / 10 : null); (Draw._grp = Draw._grp || []).push(1); Draw.render(); Draw.panel(); Draw.save();
   },
   /** Tambah beberapa vertex sekaligus (trace / busur) — Undo membatalkan satu kelompok. */
@@ -2143,7 +2175,7 @@ var Draw = {
       else {
         if (!GPS.pos || GPS.watch === null) { GPS.start(); throw new Error('Menyalakan GPS… tunggu posisi stabil lalu coba lagi.'); }
         if (GPS.age() > 10) throw new Error('Posisi GPS sudah lama (' + GPS.age() + ' dtk). Tunggu pembaruan.');
-        meta = { lon: GPS.pos.lon, lat: GPS.pos.lat, accuracy: GPS.pos.acc, altitude: GPS.pos.alt, samples: 1, timestamp: new Date().toISOString(), source: 'device' };
+        meta = { lon: GPS.pos.lon, lat: GPS.pos.lat, accuracy: GPS.pos.acc, altitude: GPS.pos.alt, samples: 1, timestamp: Elev.stamp(), source: 'device' };
       }
     } catch (e) { toast(e.message, 'err', 5000); if (autoPause && before === 'on') Draw.setTrack('on'); else Draw.panel(); return; }
     var l = layerById(lid);
@@ -2199,6 +2231,7 @@ var Draw = {
     p.innerHTML = '<div class="dp-head"><div class="dp-title"><b title="' + esc(name) + '">' + esc(name) + '</b><div class="small dp-info">' + info + '</div></div>' +
       '<div class="dp-badges">' + trackBadge + '<span class="badge" data-vcount>' + Draw.coords.length + ' vertex</span>' + (Draw.sidePoints ? '<span class="badge dp-x">' + Draw.sidePoints + ' titik diambil</span>' : '') + '</div>' +
       (m !== 'measure' ? '<button class="btn icon ghost sm dp-col" data-d="collapse" aria-label="' + (col ? 'Tampilkan semua tombol' : 'Ringkas panel') + '" title="' + (col ? 'Tampilkan semua tombol' : 'Ringkas panel') + '">' + (col ? '▴' : '▾') + '</button>' : '') + '</div>' +
+      (m !== 'measure' ? '<div class="small dp-gps" data-gpslive>' + GPS.liveHtml() + '</div>' : '') +
       (m === 'measure' ? '<div class="seg"><button data-mt="line" class="' + (Draw.measureType !== 'area' ? 'on' : '') + '">Jarak</button><button data-mt="area" class="' + (Draw.measureType === 'area' ? 'on' : '') + '">Luas</button></div>' : '') +
       '<div class="row wrap">' + (m === 'Point' ? '<button class="btn sm primary" data-d="gpsavg">Ambil GPS (rata-rata 5 dtk)</button><button class="btn sm" data-d="gps1">GPS sekarang</button>' : '<button class="btn sm dp-x" data-d="undo"' + (Draw.coords.length ? '' : ' disabled') + '>Undo</button><button class="btn sm dp-x" data-d="gpsv">+ Vertex GPS</button>' + trackBtns + (m !== 'measure' ? '<button class="btn sm primary" data-d="done">Selesai</button>' : '')) +
       '<button class="btn sm danger' + (m === 'measure' ? '' : ' dp-x') + '" data-d="cancel">' + (m === 'measure' ? 'Tutup' : 'Batal') + '</button></div>' +
@@ -2302,7 +2335,7 @@ var FeatureForm = {
       var t = fd.type === 'number' || fd.type === 'integer' ? 'number' : (fd.type === 'date' ? 'date' : 'text');
       return '<label class="f">' + esc(fd.label) + req + '<input class="input" id="' + id + '" type="' + t + '"' + (fd.type === 'integer' ? ' step="1"' : (fd.type === 'number' ? ' step="any"' : '')) + ' value="' + esc(v) + '" maxlength="5000"></label>';
     }).join('');
-    var gpsInfo = '<span class="badge">' + posSource(f, true) + '</span>';
+    var gpsInfo = '<span class="badge">' + posSource(f, true) + '</span>' + (Elev.of(f) !== null ? '<span class="badge">Elevasi ' + Elev.text(Elev.of(f)) + '</span>' : '');
     var body = document.createElement('div'); body.className = 'col';
     if (!f.geometry) gpsInfo = '<span class="badge">Tabel tanpa geometri</span>';
     body.innerHTML = '<div class="row wrap small"><span class="badge">' + esc(l.name) + '</span>' + gpsInfo + (mt.area_ha ? '<span class="badge">' + fmtNum(mt.area_ha, 4) + ' ha</span>' : '') + (mt.length_m ? '<span class="badge">' + fmtNum(mt.length_m, 1) + ' m</span>' : '') + (f.geometry && f.geometry.type === 'Point' ? '<span class="badge mono">' + f.geometry.coordinates[1].toFixed(7) + ', ' + f.geometry.coordinates[0].toFixed(7) + '</span>' : '') + '</div>' +
@@ -2394,6 +2427,7 @@ var Detail = {
       (mt.length_m ? '<tr><th>Panjang</th><td>' + fmtNum(mt.length_m, 1) + ' m</td></tr>' : '') +
       (f.geometry && f.geometry.type === 'Point' ? '<tr><th>Koordinat</th><td class="mono">' + f.geometry.coordinates[1].toFixed(7) + ', ' + f.geometry.coordinates[0].toFixed(7) + '<br>' + (function () { var u = Geo.toUTM(f.geometry.coordinates[0], f.geometry.coordinates[1]); return utmText(u); })() + '</td></tr>' : '') +
       (!f.geometry ? '' : '<tr><th>Sumber posisi</th><td>' + posSource(f) + '</td></tr>') +
+      (Elev.of(f) !== null ? '<tr><th>Elevasi</th><td>' + Elev.text(Elev.of(f)) + ' <span class="small muted">(dari GPS perangkat; akurasi tinggi umumnya 1,5–3× akurasi horizontal)</span></td></tr>' : '') +
       '<tr><th>Dibuat</th><td>' + esc(userName(f.created_by)) + ' · ' + fmtDate(f.created_at) + '</td></tr><tr><th>Diubah</th><td>' + esc(userName(f.updated_by)) + ' · ' + fmtDate(f.updated_at) + '</td></tr>' +
       (f.review_note ? '<tr><th>Catatan review</th><td>' + esc(f.review_note) + ' — ' + esc(userName(f.review_by)) + '</td></tr>' : '') + '</tbody></table></div>' +
       ((f.photos || []).length ? '<div class="thumbs" id="dt-thumbs">' + f.photos.map(function (p, i) { return '<div class="thumb"><img alt="" data-ref="' + esc(p) + '" data-i="' + i + '"></div>'; }).join('') + '</div>' : '') +
@@ -2665,7 +2699,7 @@ var IO = {
     res.items = items; res.mapping = mapping; res.format = format; res.name = name;
     return res;
   },
-  props: function (f) { var l = layerById(f.layer_id) || {}, u = f.geometry && f.geometry.type === 'Point' ? Geo.toUTM(f.geometry.coordinates[0], f.geometry.coordinates[1]) : null; return Object.assign({}, f.attrs, u ? { _utm_zona: u.zone + u.hemi, _utm_x: u.easting, _utm_y: u.northing } : {}, { _id: f.id, _layer: l.name, _status: f.status, _version: f.version, _surveyor: userName(f.created_by), _updated_at: f.updated_at, _gps_accuracy_m: f.gps && f.gps.accuracy, _area_ha: f.metrics && f.metrics.area_ha, _length_m: f.metrics && f.metrics.length_m }); },
+  props: function (f) { var l = layerById(f.layer_id) || {}, u = f.geometry && f.geometry.type === 'Point' ? Geo.toUTM(f.geometry.coordinates[0], f.geometry.coordinates[1]) : null; return Object.assign({}, f.attrs, u ? { _utm_zona: u.zone + u.hemi, _utm_x: u.easting, _utm_y: u.northing } : {}, { _id: f.id, _layer: l.name, _status: f.status, _version: f.version, _surveyor: userName(f.created_by), _updated_at: f.updated_at, _gps_accuracy_m: f.gps && f.gps.accuracy, _elev_mdpl: Elev.of(f), _area_ha: f.metrics && f.metrics.area_ha, _length_m: f.metrics && f.metrics.length_m }); },
   geojson: function (list) { return JSON.stringify({ type: 'FeatureCollection', name: 'umg_export', features: list.map(function (f) { return { type: 'Feature', id: f.id, geometry: f.geometry, properties: IO.props(f) }; }) }); },
   wkt: function (g) { if (!g) return ''; var p = function (c) { return c[0] + ' ' + c[1]; }; if (g.type === 'Point') return 'POINT (' + p(g.coordinates) + ')'; if (g.type === 'LineString') return 'LINESTRING (' + g.coordinates.map(p).join(', ') + ')'; return 'POLYGON (' + g.coordinates.map(function (r) { return '(' + r.map(p).join(', ') + ')'; }).join(', ') + ')'; },
   csv: function (list) {
@@ -4009,7 +4043,7 @@ var ArcGIS = {
  */
 var ShpIO = {
   PRJ: 'GEOGCS["GCS_WGS_1984",DATUM["D_WGS_1984",SPHEROID["WGS_1984",6378137.0,298.257223563]],PRIMEM["Greenwich",0.0],UNIT["Degree",0.0174532925199433]]',
-  META: [['_status', 'STATUS'], ['_version', 'VERSI'], ['_surveyor', 'SURVEYOR'], ['_updated_at', 'DIUBAH'], ['_gps_accuracy_m', 'GPS_AKUR'], ['_area_ha', 'LUAS_HA'], ['_length_m', 'PANJANG_M'], ['_utm_zona', 'UTM_ZONA'], ['_utm_x', 'UTM_X'], ['_utm_y', 'UTM_Y'], ['_id', 'UMG_ID']],
+  META: [['_status', 'STATUS'], ['_version', 'VERSI'], ['_surveyor', 'SURVEYOR'], ['_updated_at', 'DIUBAH'], ['_gps_accuracy_m', 'GPS_AKUR'], ['_elev_mdpl', 'ELEV_MDPL'], ['_area_ha', 'LUAS_HA'], ['_length_m', 'PANJANG_M'], ['_utm_zona', 'UTM_ZONA'], ['_utm_x', 'UTM_X'], ['_utm_y', 'UTM_Y'], ['_id', 'UMG_ID']],
   /** Peta kunci atribut → nama kolom DBF (≤10, unik, huruf/angka/_). Deterministik: dipakai saat ekspor & impor. */
   names: function (keys) {
     var used = {}, out = {};
@@ -4106,9 +4140,10 @@ var ShpIO = {
     var cols = schema.map(function (f) {
       var t = f.type === 'number' ? 'N' : f.type === 'integer' ? 'N' : f.type === 'bool' ? 'L' : (f.type === 'date' && f.format !== 'datetime') ? 'D' : 'C';
       return { key: f.key, name: nm[f.key], type: t, dec: f.type === 'number' ? 8 : 0, label: f.label };
-    }).concat(ShpIO.META.map(function (m) { return { key: m[0], name: nm[m[1]], type: /^_(version|gps|area|length|utm_x|utm_y)/.test(m[0]) ? 'N' : 'C', dec: /^_(gps|area|length|utm)/.test(m[0]) ? 3 : 0, label: m[1] }; }));
+    }).concat(ShpIO.META.map(function (m) { return { key: m[0], name: nm[m[1]], type: /^_(version|gps|elev|area|length|utm_x|utm_y)/.test(m[0]) ? 'N' : 'C', dec: /^_(gps|elev|area|length|utm)/.test(m[0]) ? 3 : 0, label: m[1] }; }));
     if (layer.geom_type === 'None' || layer.geom_type === 'LineString' || layer.geom_type === 'Polygon') cols = cols.filter(function (c) { return !/^_utm/.test(c.key); });
     if (layer.geom_type !== 'Polygon') cols = cols.filter(function (c) { return c.key !== '_area_ha'; });
+    if (layer.geom_type !== 'Point') cols = cols.filter(function (c) { return c.key !== '_elev_mdpl'; });
     if (layer.geom_type !== 'LineString') cols = cols.filter(function (c) { return c.key !== '_length_m'; });
     if (layer.geom_type === 'None') cols = cols.filter(function (c) { return c.key !== '_gps_accuracy_m'; });
     var rows = feats.map(function (f) { var p = IO.props(f); return cols.map(function (c) { return p[c.key]; }); });
@@ -4211,7 +4246,7 @@ var ShpIO = {
     return v;
   },
   /** Skema baru dari kolom file (untuk "Layer baru dari SHP"). */
-  META_RE: /^(UMG_ID|STATUS|VERSI|SURVEYOR|DIUBAH|GPS_AKUR|LUAS_HA|PANJANG_M|UTM_ZONA|UTM_X|UTM_Y|_.*)$/i,
+  META_RE: /^(UMG_ID|STATUS|VERSI|SURVEYOR|DIUBAH|GPS_AKUR|ELEV_MDPL|LUAS_HA|PANJANG_M|UTM_ZONA|UTM_X|UTM_Y|_.*)$/i,
   /** Skema atribut dari kolom file: tipe dari header DBF (C/N/F/D/L) bila ada, selain itu ditebak dari nilai.
    *  File hasil ekspor UMG (_kolom.csv) memulihkan kunci & label atribut asli. */
   inferSchema: function (feats, fields, defs, kolom) {
