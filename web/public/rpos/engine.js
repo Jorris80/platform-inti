@@ -1,5 +1,5 @@
 /* Mesin server Retail POS v1.5.1 (kode .gs asli) — dijalankan di browser; data diisi dari Supabase oleh supa-api.js.
- * JANGAN diedit tangan: dibangun ulang oleh build.py. Build 3-20261204 */
+ * JANGAN diedit tangan: dibangun ulang oleh build.py. Build 4-20261209 */
 /* Layanan Google Apps Script tiruan untuk browser (dipakai mesin Retail POS versi Supabase).
  * Tidak ada Spreadsheet di sini: lapisan data (Db.gs) diganti oleh mesin agar membaca data dari Supabase. */
 (function (G) {

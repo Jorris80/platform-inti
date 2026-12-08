@@ -584,10 +584,10 @@ body.sf-mode{background:var(--bg)}
 <div class="toast" id="toast"></div>
 <div id="print-area"></div>
 <!-- Retail POS versi Supabase (Platform Inti) — data dibaca dari Supabase, bukan Apps Script -->
-<script src="supabase.js?v=3-20261204"></script>
-<script src="config.js?v=3-20261204"></script>
-<script src="engine.js?v=3-20261204"></script>
-<script src="supa-api.js?v=3-20261204"></script>
+<script src="supabase.js?v=4-20261209"></script>
+<script src="config.js?v=4-20261209"></script>
+<script src="engine.js?v=4-20261209"></script>
+<script src="supa-api.js?v=4-20261209"></script>
 <script>
 /* ---- Mesin hitung (identik dengan Calc.gs di server) ---- */
 function RPOS_calcCart(cart, ctx) {
@@ -4967,9 +4967,9 @@ SETTINGS.about = function (el) {
 
 var LEGAL = {
   tos: ['Syarat & Ketentuan Penggunaan',
-    '<p>Dengan memasang atau memakai <b>Retail POS Enterprise — Edisi Google Apps Script</b> ("Aplikasi"), Anda ("Pengguna") menyetujui ketentuan berikut.</p>' +
+    '<p>Dengan memasang atau memakai <b>Retail POS Enterprise — versi Supabase (Platform Inti)</b> ("Aplikasi"), Anda ("Pengguna") menyetujui ketentuan berikut.</p>' +
     '<h3>1. Lisensi penggunaan</h3><ol><li>Penyedia memberikan hak pakai non-eksklusif dan tidak dapat dialihkan sesuai paket (Lite/Pro/Enterprise) yang tercantum pada kunci lisensi.</li><li>Pengguna dilarang menjual ulang, menyewakan, mendistribusikan ulang, atau menghapus/memalsukan mekanisme lisensi tanpa izin tertulis Penyedia.</li><li>Modifikasi untuk keperluan internal diperbolehkan; dukungan teknis tidak mencakup kode yang telah dimodifikasi.</li></ol>' +
-    '<h3>2. Data & infrastruktur</h3><ol><li>Seluruh data transaksi disimpan di Google Sheets dan akun Google milik Pengguna. Penyedia tidak menyimpan salinan data kecuali Pengguna memilih layanan hosting terkelola.</li><li>Pengguna bertanggung jawab atas keamanan akun Google, kata sandi, PIN supervisor, dan perangkat kasir.</li><li>Aplikasi tunduk pada kuota & ketersediaan layanan Google Apps Script. Penyedia tidak menjamin layanan bebas gangguan.</li></ol>' +
+    '<h3>2. Data & infrastruktur</h3><ol><li>Seluruh data transaksi disimpan di basis data Supabase (Platform Inti) organisasi Pengguna; foto &amp; lampiran di Supabase Storage (privat). Akses dibatasi per organisasi, peran dan outlet.</li><li>Pengguna bertanggung jawab atas keamanan akun Platform Inti (email &amp; kata sandi), PIN supervisor, dan perangkat kasir.</li><li>Aplikasi tunduk pada kuota &amp; ketersediaan layanan Supabase dan GitHub Pages. Penyedia tidak menjamin layanan bebas gangguan.</li></ol>' +
     '<h3>3. Pajak & keuangan</h3><ol><li>Perhitungan PPN, MDR, jurnal dan laporan bersifat alat bantu. Pengguna tetap bertanggung jawab atas kepatuhan perpajakan dan sebaiknya berkonsultasi dengan konsultan pajak/akuntan.</li><li>Aplikasi tidak memproses dana pembayaran; QRIS/EDC dicatat secara manual dari penyedia jasa pembayaran Pengguna.</li></ol>' +
     '<h3>4. Mode offline</h3><p>Transaksi offline disimpan di perangkat sampai tersinkron. Menghapus data browser, mengganti perangkat, atau kerusakan perangkat sebelum sinkron dapat menyebabkan kehilangan data; Pengguna wajib memastikan antrean kosong sebelum hal tersebut.</p>' +
     '<h3>5. Batasan tanggung jawab</h3><p>Aplikasi disediakan "sebagaimana adanya". Sejauh diizinkan hukum, tanggung jawab Penyedia terbatas pada nilai lisensi yang dibayarkan dalam 12 bulan terakhir.</p>' +
@@ -4979,11 +4979,11 @@ var LEGAL = {
     '<h3>Pengendali data</h3><p>Pemilik toko yang memasang Aplikasi adalah <b>Pengendali Data</b> atas data pelanggan dan karyawan. Penyedia Aplikasi hanya bertindak sebagai <b>Prosesor</b> bila menyediakan hosting/dukungan.</p>' +
     '<h3>Data yang diproses</h3><ul><li>Karyawan: nama, username, peran, hash kata sandi & PIN (tidak disimpan dalam bentuk asli), riwayat login.</li><li>Pelanggan/member: nama, nomor WhatsApp, email (opsional), riwayat belanja & poin.</li><li>Transaksi: item, pembayaran, nomor referensi non-tunai (bukan nomor kartu lengkap).</li></ul>' +
     '<h3>Tujuan & dasar pemrosesan</h3><p>Pelaksanaan transaksi penjualan, program loyalitas (berdasarkan persetujuan member), kewajiban akuntansi/perpajakan, serta pencegahan kecurangan melalui jejak audit.</p>' +
-    '<h3>Penyimpanan & keamanan</h3><ul><li>Data disimpan di Google Sheets milik Pengguna; data offline sementara di penyimpanan browser perangkat kasir.</li><li>Jejak audit berantai SHA-256 untuk mendeteksi perubahan.</li><li>Jangan mencatat nomor kartu kredit/debit lengkap pada kolom referensi.</li></ul>' +
+    '<h3>Penyimpanan & keamanan</h3><ul><li>Data disimpan di Supabase (Platform Inti) organisasi Pengguna; data offline sementara di penyimpanan browser perangkat kasir.</li><li>Jejak audit berantai SHA-256 untuk mendeteksi perubahan.</li><li>Jangan mencatat nomor kartu kredit/debit lengkap pada kolom referensi.</li></ul>' +
     '<h3>Hak subjek data</h3><p>Pelanggan dapat meminta akses, koreksi, atau penghapusan datanya kepada pemilik toko. Data transaksi yang wajib disimpan untuk kepentingan pajak dapat dipertahankan sesuai ketentuan perundang-undangan.</p>' +
-    '<h3>Pihak ketiga</h3><p>Google (penyimpanan & eksekusi), Fonnte (bila notifikasi WhatsApp diaktifkan), dan CDN publik (cdnjs/jsDelivr) untuk pustaka barcode.</p>'],
+    '<h3>Pihak ketiga</h3><p>Supabase (penyimpanan, login &amp; Edge Function), GitHub Pages (aplikasi), Fonnte (bila notifikasi WhatsApp diaktifkan), dan CDN publik (cdnjs/jsDelivr) untuk pustaka barcode.</p>'],
   oss: ['Lisensi Pihak Ketiga',
-    '<ul><li><b>JsBarcode</b> 3.11.6 — MIT License © Johan Lindell (dimuat dari cdnjs saat mencetak label).</li><li><b>ZXing JS (@zxing/library)</b> 0.21.3 — Apache License 2.0 (dimuat dari jsDelivr hanya bila browser tidak mendukung BarcodeDetector).</li><li>Ikon antarmuka digambar khusus untuk aplikasi ini.</li><li>Google Apps Script, Google Sheets, Google Drive — tunduk pada Ketentuan Layanan Google.</li></ul><p>Tidak ada kode dari versi React asli (React, Tailwind, lucide-react, motion, Express, Prisma) yang disertakan dalam edisi ini.</p>'],
+    '<ul><li><b>JsBarcode</b> 3.11.6 — MIT License © Johan Lindell (dimuat dari cdnjs saat mencetak label).</li><li><b>ZXing JS (@zxing/library)</b> 0.21.3 — Apache License 2.0 (dimuat dari jsDelivr hanya bila browser tidak mendukung BarcodeDetector).</li><li>Ikon antarmuka digambar khusus untuk aplikasi ini.</li><li>Supabase (Postgres, Auth, Storage, Edge Functions) &amp; GitHub Pages — tunduk pada ketentuan layanan masing-masing.</li></ul><p>Tidak ada kode dari versi React asli (React, Tailwind, lucide-react, motion, Express, Prisma) yang disertakan dalam edisi ini.</p>'],
   changelog: ['Riwayat Versi',
     '<h3>v1.5.1 — 11 November 2026</h3><ul><li>Perbaikan peta: lapisan <b>Peta</b> dan <b>Gelap</b> menampilkan "API KEY REQUIRED" karena penyedia ubin CARTO mewajibkan API key sejak 25 September 2026. Kini memakai OpenStreetMap (Peta), Esri (Jalan, Satelit berlabel, Gelap berlabel) — semuanya tanpa API key. Bila server OSM menolak, peta otomatis pindah ke Esri.</li></ul><h3>v1.5.0 — 11 November 2026</h3><ul><li><b>Peta Outlet</b> interaktif: penanda tiap outlet, maptip berisi galeri foto yang bisa digeser & di-zoom, status buka/tutup, jam, kontak, rute Google Maps, omzet & stok menipis hari ini; pilih lokasi lewat pencarian alamat, tautan Google Maps, GPS, atau seret penanda; lapisan Peta/Satelit/Gelap.</li><li><b>Toko Online</b> (bisa diaktif/nonaktifkan): etalase publik tanpa login, keranjang, checkout, voucher (persen/nominal/gratis ongkir), ongkir ambil sendiri/kurir toko per km/ekspedisi (tabel zona atau Biteship), pembayaran transfer + kode unik, QRIS, COD, payment gateway (Midtrans), batas waktu bayar, lacak pesanan, chat pembeli–penjual, komplain/retur/refund dengan foto, ulasan bintang, program afiliasi, PPN & laporan pajak, label pengiriman.</li><li><b>Marketplace</b>: impor pesanan CSV/Excel Shopee, Tokopedia/TikTok Shop, Lazada, Blibli; pemetaan SKU; ekspor stok; sinkron API Shopee & TikTok Shop (beta). Semua pesanan online memotong stok outlet & masuk jurnal.</li></ul><h3>v1.4.0 — 9 November 2026</h3><ul><li>Hutang & Piutang: input <b>tanggal bayar</b> (bisa tanggal mundur) saat bayar hutang/terima pembayaran; Kepala Toko/Keuangan dapat mengubah tanggal pembayaran yang sudah tercatat (jurnal ikut pindah, wajib alasan, tercatat di audit).</li><li>Pindah menu jauh lebih cepat: data terakhir langsung tampil dari perangkat lalu diperbarui di latar; saat offline menampilkan data terakhir.</li><li>Panah kecil ‹ › pada tab dan baris chip yang meluber ke samping.</li></ul><h3>v1.3.0 — 18 Oktober 2026</h3><ul><li>Hutang & Piutang: foto langsung (kamera) dan unggah dokumen (JPG/PNG/PDF) sebagai bukti pembayaran — tersimpan di Google Drive, bisa offline (antre), lihat/zoom/unduh, tambah bukti susulan, hapus tercatat di audit.</li><li>Navigasi bawah bisa diatur: urutan (seret/▲▼), menu yang tampil (maks 5 + Lainnya), posisi bar (bawah/melayang/atas), ikon saja atau dengan teks. Tekan lama bar untuk membuka pengaturan.</li></ul><h3>v1.2.1 — 16 Oktober 2026</h3><ul><li>PWA Android: manifest statis di halaman, service worker toleran berkas hilang, tombol "Instal aplikasi", pemeriksa kesiapan instal & panduan mengatasi "Aplikasi tidak dapat dibuka".</li></ul><h3>v1.2.0 — 15 Oktober 2026</h3><ul><li>Hutang & Piutang: jual tempo/kasbon di kasir dengan limit & termin per member, terima bayar kasbon dari kasir (bisa offline), hutang supplier otomatis dari terima barang & PO, bayar dari kas laci/bank, kartu & umur hutang-piutang, tagih via WA, kwitansi, jurnal otomatis.</li></ul><h3>v1.1.0 — 14 Oktober 2026</h3><ul><li>Foto produk: unggah/ambil dari kamera, zoom (cubit, scroll, ketuk ganda), tombol sembunyikan foto, thumbnail tersimpan untuk offline.</li><li>Login lebih cepat: formulir tampil seketika, login + data dalam satu permintaan, aplikasi langsung terbuka dari data tersimpan lalu diperbarui di latar belakang.</li></ul><h3>v1.0.1 — 14 Oktober 2026</h3><ul><li>Daftar satuan produk bisa ditambah/dihapus (pilih "+ Satuan baru…" atau tombol Satuan di halaman Produk).</li></ul><h3>v1.0.0 — 14 Oktober 2026</h3><ul><li>Konversi penuh dari prototipe React/Express (data di memori) ke Google Apps Script + Google Sheets.</li><li>Kasir offline-first dengan antrean sinkron idempoten, PWA GitHub Pages.</li><li>Promo terkonfigurasi, member & poin, retur sebagian, saran restock, impor CSV, label barcode A4, struk digital via WhatsApp.</li><li>Keamanan: hash kata sandi & PIN, token HMAC, kunci akun, otorisasi ditegakkan di server, audit berantai.</li></ul>']
 };
@@ -6093,6 +6093,86 @@ function sfAskSeller(prefill) {
     });
   }
 })();
+/* ===================== Tombol "Kembali" di HP (Android / PWA) =====================
+ * Tanpa ini, tombol Kembali langsung menutup aplikasi. Urutan sekarang:
+ *   1) dialog/jendela terbuka  → ditutup (dialog wajib seperti PIN supervisor tidak ikut tertutup)
+ *   2) menu sebelumnya         → kembali ke menu yang dibuka sebelumnya
+ *   3) bukan menu utama        → kembali ke menu utama
+ *   4) di menu utama           → "Tekan Kembali sekali lagi untuk keluar" (2 detik)
+ * Caranya: setiap pindah menu & setiap dialog dibuka menambah satu langkah riwayat browser (alamat tetap sama).
+ * Toko online: halaman toko memakai #alamat; di sana hanya dialog (keranjang, checkout, dll.) yang ditangani.
+ */
+var NAVB = { on: false, store: false, ignore: 0, q: [], fromBack: false, nav: false, exitT: null };
+function navbPush(s) {
+  if (NAVB.ignore) { NAVB.q.push(s); return; }
+  try { history.pushState(s, '', location.href); } catch (e) { /* abaikan */ }
+}
+function navbBack() { NAVB.ignore++; history.back(); }
+(function () {
+  var _modal = modal, _go = go, _renderShell = renderShell, _startStore = startStore;
+  modal = function (o) {
+    var rec = { h: false }, o2 = Object.assign({}, o), userClose = o.onClose;
+    o2.onClose = function (v) {
+      if (rec.h && !NAVB.fromBack) { rec.h = false; navbBack(); }
+      if (userClose) return userClose(v);
+    };
+    var m = _modal(o2);
+    // di toko online, jendela detail produk sudah punya #produk/… sendiri
+    var routed = NAVB.store && typeof SF !== 'undefined' && /^produk\//.test(SF.route || '');
+    if (m.el.parentNode && !routed && (NAVB.on || NAVB.store)) { rec.h = true; m.navb = rec; navbPush({ rposM: 1 }); }
+    m.noClose = !!o.noClose;
+    return m;
+  };
+  go = function (v) {
+    var prev = st.view, r = _go.apply(this, arguments);
+    if (NAVB.on && !NAVB.nav && v != null && st.view !== prev && document.getElementById('view')) navbPush({ rposV: st.view });
+    return r;
+  };
+  renderShell = function () {
+    var r = _renderShell.apply(this, arguments);
+    if (!NAVB.on) {
+      NAVB.on = true;
+      try { history.replaceState({ rposRoot: 1 }, '', location.href); history.pushState({ rposV: st.view }, '', location.href); } catch (e) { NAVB.on = false; }
+    }
+    return r;
+  };
+  startStore = function () { NAVB.store = true; return _startStore.apply(this, arguments); };
+  window.addEventListener('popstate', function (e) {
+    if (NAVB.ignore) {
+      NAVB.ignore--;
+      if (!NAVB.ignore) { var q = NAVB.q; NAVB.q = []; q.forEach(function (s) { try { history.pushState(s, '', location.href); } catch (x) { /* abaikan */ } }); }
+      return;
+    }
+    var s = e.state || {};
+    var top = modalStack[modalStack.length - 1];
+    if (top) {                                     // 1) tutup dialog paling atas
+      if (top.noClose) { navbPush({ rposM: 1 }); return; }
+      if (top.navb) top.navb.h = false;
+      NAVB.fromBack = true;
+      try { top.close(); } finally { NAVB.fromBack = false; }
+      return;
+    }
+    if (NAVB.store || !NAVB.on || !st.user || !document.getElementById('view')) return;   // toko (#alamat) / layar login: perilaku biasa
+    if (s.rposV) {                                 // 2) menu sebelumnya
+      if (s.rposV !== st.view) { NAVB.nav = true; try { go(s.rposV); } finally { NAVB.nav = false; } }
+      return;
+    }
+    if (s.rposRoot) {
+      var items = navItems(), home = items.length ? items[0].id : st.view;
+      if (st.view !== home) {                      // 3) ke menu utama
+        NAVB.nav = true; try { go(home); } finally { NAVB.nav = false; }
+        navbPush({ rposV: home });
+        return;
+      }
+      toast('Tekan Kembali sekali lagi untuk keluar', '', 2000);   // 4) keluar bila ditekan lagi
+      clearTimeout(NAVB.exitT);
+      NAVB.exitT = setTimeout(function () {
+        if (history.state && history.state.rposRoot && !modalStack.length) navbPush({ rposV: st.view });
+      }, 2200);
+    }
+  });
+})();
+
 if (IS_SUPA && /[?&]struk=/.test(location.search)) RposSupa.showReceipt();   // struk digital (versi Supabase)
 else storeModeCheck().then(function (isStore) { if (isStore) startStore(); else start(); });
 </script>

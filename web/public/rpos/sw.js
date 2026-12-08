@@ -1,6 +1,6 @@
 /* Retail POS Enterprise — Service Worker (mode offline PWA)
  * Naikkan VERSION setiap kali index.html diperbarui agar perangkat kasir mengambil versi baru. */
-var VERSION = 'rposS-v1.5.1-3-20261204';
+var VERSION = 'rposS-v1.5.1-4-20261209';
 /* hanya hapus cache milik aplikasi ini — aplikasi lain di domain github.io yang sama tidak tersentuh */
 var CACHE_PREFIX = 'rposS-v';   // berbeda dari versi Google Sheets (rpos-v…) di domain yang sama
 var SHELL = ['./', './index.html', './manifest.json', './offline.html', './icon-512.png', './supabase.js', './config.js', './engine.js', './supa-api.js'];
