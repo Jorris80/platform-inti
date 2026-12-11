@@ -277,9 +277,9 @@ table.t td.num,table.t th.num{width:1%;text-align:right;color:var(--muted)}
 <div id="toasts"></div>
 <noscript>Aplikasi ini membutuhkan JavaScript.</noscript>
 
-<script src="config.js?v=4-1"></script>
-<script src="supabase.js?v=4-1"></script>
-<script src="supa-api.js?v=4-1"></script>
+<script src="config.js?v=5-1"></script>
+<script src="supabase.js?v=5-1"></script>
+<script src="supa-api.js?v=5-1"></script>
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js" crossorigin="anonymous"></script>
 <script src="https://unpkg.com/pmtiles@3.2.1/dist/pmtiles.js" crossorigin="anonymous"></script>
 <script>
@@ -1029,7 +1029,7 @@ var LEGAL_EN = {
  * Mode: 'gas' (HtmlService/google.script.run), 'remote' (PWA GitHub Pages -> fetch Web App), 'demo' (backend emulasi di browser).
  */
 'use strict';
-var APP_VERSION = '1.11.0', APP_BUILD = '2026-12-09';
+var APP_VERSION = '1.12.0', APP_BUILD = '2026-12-11';
 /** Keterangan sumber posisi fitur: GPS titik, rekam jejak GPS, campuran, atau digitasi manual. */
 function posSource(f, short) {
   var g = f.gps || {}, n = g.samples || 0, acc = g.accuracy ? '±' + fmtNum(g.accuracy, 1) + ' m' : '';
@@ -1104,6 +1104,13 @@ function confirmBox(title, msg, okLabel, danger) {
   return new Promise(function (res) {
     modal({ title: title, body: '<p style="margin:0">' + esc(msg) + '</p>', onClose: function (v) { res(v === true); },
       buttons: [{ label: 'Batal' }, { label: okLabel || 'Ya', cls: danger ? 'danger solid' : 'primary', onClick: function () { return true; } }] });
+  });
+}
+/** Dialog banyak pilihan → Promise(key | null bila ditutup). */
+function choiceBox(title, msg, opts) {
+  return new Promise(function (res) {
+    modal({ title: title, body: '<p style="margin:0">' + esc(msg) + '</p>', sticky: true, onClose: function (v) { res(typeof v === 'string' ? v : null); },
+      buttons: opts.map(function (o) { return { label: o.label, cls: o.cls || '', onClick: function () { return o.key; } }; }) });
   });
 }
 function popMenu(anchor, items) {
@@ -1436,7 +1443,7 @@ var App = {
   leave: function () {
     S.token = ''; LS.set('umg_token', null); IDB.kvSet('boot', null); IDB.kvSet('features', null);
     S.user = null; S.features = new Map(); S.serverVer = {};
-    Draw.cancel(); GPS.stop(); Hist.reset();
+    Draw.cancel(true, false, true); GPS.stop(); Hist.reset();   // rekaman TIDAK dibuang: dipulihkan setelah login lagi
     $('#app').classList.add('hidden'); $('#login').classList.remove('hidden');
     $('#lg-pass').value = ''; $('#lg-err').textContent = '';
   },
@@ -1783,7 +1790,7 @@ var MapView = {
     sl.innerHTML = lyrs.length ? lyrs.map(function (l) { return '<option value="' + esc(l.id) + '"' + (l.id === S.layerId ? ' selected' : '') + '>' + esc(l.name) + ' (' + ({ Point: 'titik', LineString: 'garis', Polygon: 'poligon' }[l.geom_type]) + ')</option>'; }).join('') : '<option value="">Belum ada layer</option>';
   },
   onClick: function (e) {
-    if (Draw.mode) { if (Draw.mode === 'Point') Draw.add(Snap.at(e)); else Draw.addMany(Cons.feed(Draw.coords, e)); return; }
+    if (Draw.mode) { if (Draw.tapLock && (Draw.mode === 'LineString' || Draw.mode === 'Polygon')) { Draw.tapHint(); return; } if (Draw.mode === 'Point') Draw.add(Snap.at(e)); else Draw.addMany(Cons.feed(Draw.coords, e)); return; }
     if (Editor.click(e)) return;
     var hits = MapView.map.queryRenderedFeatures([[e.point.x - 6, e.point.y - 6], [e.point.x + 6, e.point.y + 6]], { layers: ['f-sym', 'f-pt', 'f-line', 'f-line-p', 'f-fill'] });
     if (hits.length) { Detail.open(hits[0].properties.id); return; }
@@ -2112,7 +2119,7 @@ var Draw = {
   mode: null, coords: [], target: null, layer: null, sidePoints: 0,
   key: function () { return 'umg_draft_' + (S.user ? S.user.id : ''); },
   start: function (mode, opt) {
-    opt = opt || {};
+    opt = opt || {}; var prevLayer = Draw.layer;
     if (mode !== 'measure') {
       if (!can('feature.write.own') && !can('feature.write.any')) return toast('Role Anda hanya dapat melihat data.', 'err');
       if (S.license.read_only) return toast(S.license.message || 'Lisensi baca-saja.', 'err');
@@ -2121,7 +2128,9 @@ var Draw = {
       if (l.geom_type !== mode) { var alt = S.layers.find(function (x) { return x.project_id === S.projectId && x.geom_type === mode; }); if (!alt) return toast('Tidak ada layer ' + ({ Point: 'titik', LineString: 'garis', Polygon: 'poligon' }[mode]) + ' di proyek ini.', 'err'); l = alt; S.layerId = l.id; MapView.fillSelectors(); }
       Draw.layer = l;
     }
+    if (Draw.isRec() && !Draw.park('pindah alat', prevLayer)) return toast('Rekaman aktif gagal disimpan sementara (memori perangkat penuh?). Selesaikan atau batalkan dulu.', 'err', 6000);
     Draw.cancel(true, false, true);
+    Draw.tapLock = !!opt.tapLock;
     Draw.mode = mode; Draw.target = opt.featureId || null; Draw.coords = (opt.coords || []).slice(); Draw.src = (opt.src && opt.src.length === Draw.coords.length) ? opt.src.slice() : Draw.coords.map(function () { return null; }); Draw.sidePoints = opt.sidePoints || 0; Draw._grp = Draw.coords.map(function () { return 1; }); Cons.reset();
     Draw._hist = Hist.push(Draw.onBack, 'draw');
     $$('[data-tool]').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-tool') === mode); });
@@ -2129,15 +2138,68 @@ var Draw = {
     Draw.collapsed = LS.get('umg_dp_col') === '1';
     $('[data-tab=map]').classList.toggle('drawing', mode !== 'measure');
     Draw.render(); Draw.panel(); Draw.save();
+    if ((mode === 'LineString' || mode === 'Polygon') && !Draw.coords.length && !opt.featureId && Draw.parked().some(function (x) { return x.mode === mode; })) setTimeout(function () { if (Draw.mode === mode && !Draw.coords.length) Draw.openParked(mode); }, 60);
   },
+  isRec: function () { return (Draw.mode === 'LineString' || Draw.mode === 'Polygon') && Draw.coords.length > 0; },
+  /** Tombol alat di peta (titik/garis/poligon/ukur). Rekaman yang sedang berjalan tidak pernah dibuang diam-diam. */
+  tool: async function (t) {
+    if (!Draw.isRec()) { if (Draw.mode === t) Draw.cancel(); else Draw.start(t); return; }
+    var nm = { Point: 'titik', LineString: 'garis', Polygon: 'poligon', measure: 'pengukuran' }, cur = nm[Draw.mode];
+    var opts = [{ key: 'stay', label: 'Lanjut merekam ' + cur, cls: 'primary' }];
+    if (t === 'Point' && Draw.pointLayers().length) opts.push({ key: 'side', label: '📍 Ambil titik GPS (rekaman tetap jalan)' });
+    opts.push(t === Draw.mode ? { key: 'close', label: 'Simpan sementara & tutup' } : { key: 'park', label: 'Simpan sementara & pindah ke ' + nm[t] });
+    var k = await choiceBox('Rekaman ' + cur + ' sedang berjalan', Draw.coords.length + ' vertex sudah terekam dan aman. Apa yang ingin dilakukan?', opts);
+    if (!Draw.isRec()) return;
+    if (k === 'side') Draw.sidePoint();
+    else if (k === 'park') { Draw.start(t); toast('Rekaman ' + cur + ' disimpan sementara. Tekan lagi alat ' + cur + ' untuk melanjutkannya.', 'ok', 6000); }
+    else if (k === 'close') { if (Draw.park('ditutup')) { Draw.cancel(); toast('Rekaman ' + cur + ' disimpan sementara. Tekan lagi alat ' + cur + ' untuk melanjutkannya.', 'ok', 6000); } }
+  },
+  // ---- rekaman tersimpan sementara (di perangkat ini, maks. 20) ----
+  pkey: function () { return 'umg_parked_' + (S.user ? S.user.id : ''); },
+  parked: function () { try { var a = JSON.parse(LS.get(Draw.pkey()) || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } },
+  setParked: function (a) { var v = a.length ? JSON.stringify(a.slice(0, 20)) : null; LS.set(Draw.pkey(), v); return LS.get(Draw.pkey()) === v; },
+  /** Pindahkan rekaman aktif ke daftar tersimpan sementara. false bila gagal tersimpan (rekaman aktif TIDAK dikosongkan). */
+  park: function (why, layer) {
+    if (!Draw.isRec() || !S.user) return false;
+    var a = Draw.parked();
+    a.unshift({ id: uuid(), mode: Draw.mode, layerId: (layer || Draw.layer).id, target: Draw.target, coords: Draw.coords.slice(), src: (Draw.src || []).slice(), sidePoints: Draw.sidePoints, track: Draw.trackState(), ts: new Date().toISOString(), why: why || '' });
+    return Draw.setParked(a);
+  },
+  openParked: function (onlyMode) {
+    var all = Draw.parked(), nm = { LineString: 'Garis', Polygon: 'Poligon' };
+    var a = all.map(function (d, i) { return { d: d, i: i }; }).filter(function (x) { return !onlyMode || x.d.mode === onlyMode; });
+    if (!a.length) return toast('Tidak ada rekaman tersimpan sementara.');
+    var md = modal({ title: 'Rekaman tersimpan sementara', body: '<p class="small muted" style="margin-top:0">Rekaman yang terhenti karena pindah alat, tombol Kembali/Batal, atau sesi berakhir. Tersimpan di perangkat ini.</p>' +
+      a.map(function (x) { var d = x.d, l = layerById(d.layerId); return '<div class="row wrap" style="border-top:1px solid var(--line);padding:8px 0"><div class="grow"><b>' + nm[d.mode] + ' → ' + esc(l ? l.name : '(layer sudah dihapus)') + '</b><div class="small muted">' + d.coords.length + ' vertex · ' + fmtDate(d.ts) + (d.why ? ' · ' + esc(d.why) : '') + '</div></div>' + (l ? '<button class="btn sm primary" data-pk="' + esc(d.id) + '">Lanjutkan</button>' : '') + '<button class="btn sm danger" data-pdel="' + esc(d.id) + '">Hapus</button></div>'; }).join(''),
+      buttons: [{ label: onlyMode ? 'Mulai rekaman baru' : 'Tutup' }] });
+    md.body.addEventListener('click', async function (e) {
+      var b = e.target.closest('[data-pk],[data-pdel]'); if (!b) return;
+      var id = b.getAttribute('data-pk') || b.getAttribute('data-pdel'), d = Draw.parked().find(function (x) { return x.id === id; }); if (!d) return;
+      if (b.hasAttribute('data-pdel')) { if (!(await confirmBox('Hapus rekaman?', d.coords.length + ' vertex akan dihapus permanen.', 'Hapus', true))) return; Draw.setParked(Draw.parked().filter(function (x) { return x.id !== id; })); md.close(); if (Draw.parked().length) Draw.openParked(onlyMode); return; }
+      md.close(); Draw.resumeParked(id);
+    });
+  },
+  resumeParked: function (id) {
+    var d = Draw.parked().find(function (x) { return x.id === id; }); if (!d) return;
+    var l = layerById(d.layerId); if (!l) return toast('Layer rekaman ini sudah tidak ada.', 'err');
+    var rest = Draw.parked().filter(function (x) { return x.id !== id; });
+    if (!Draw.setParked(rest)) return toast('Penyimpanan perangkat penuh.', 'err');
+    if (l.project_id !== S.projectId) { S.projectId = l.project_id; MapView.fillSelectors(); MapView.refreshData(); }
+    Draw.start(d.mode, { layerId: l.id, featureId: d.target, coords: d.coords, src: d.src, sidePoints: d.sidePoints });
+    if (Draw.mode !== d.mode || Draw.coords.length !== d.coords.length) { Draw.setParked([d].concat(Draw.parked())); return; }   // gagal dibuka → kembalikan ke daftar
+    if (d.track && d.track !== 'off') Draw.setTrack('paused');
+    toast('Rekaman dilanjutkan (' + d.coords.length + ' vertex).' + (d.track && d.track !== 'off' ? ' Tekan ▶ Lanjutkan untuk rekam jejak GPS lagi.' : ''), 'ok', 5000);
+  },
+  tapHint: function () { if (Date.now() - (Draw._tapHintAt || 0) < 4000) return; Draw._tapHintAt = Date.now(); toast('Ketuk peta terkunci, jadi tidak ada vertex tak sengaja. Tekan 🔒 di panel rekam untuk membuka kunci.', '', 4000); },
   /** Tombol Back saat merekam: jangan langsung membuang vertex. */
   onBack: async function () {
     Draw._hist = null;
     if (Draw.mode && Draw.mode !== 'measure' && Draw.coords.length) {
       var wasTrack = Draw.trackState();
       if (wasTrack === 'on') Draw.setTrack('paused');
-      var ok = await confirmBox('Hentikan rekaman?', Draw.coords.length + ' vertex akan dibuang. Pilih "Lanjut merekam" untuk meneruskan (rekaman tetap tersimpan sebagai draf).', 'Buang rekaman', true);
-      if (!ok) { if (Draw.mode) Draw._hist = Hist.push(Draw.onBack, 'draw'); if (wasTrack === 'on') Draw.setTrack('on'); return; }
+      var k = await choiceBox('Hentikan rekaman?', Draw.coords.length + ' vertex sudah terekam.', [{ key: 'stay', label: 'Lanjut merekam', cls: 'primary' }, { key: 'park', label: 'Simpan sementara' }, { key: 'drop', label: 'Buang rekaman', cls: 'danger' }]);
+      if (k === 'park' && Draw.park('tombol Kembali')) { Draw.cancel(false, true); toast('Rekaman disimpan sementara. Tekan lagi alat garis/poligon untuk melanjutkannya.', 'ok', 6000); return; }
+      if (k !== 'drop') { if (Draw.mode) Draw._hist = Hist.push(Draw.onBack, 'draw'); if (wasTrack === 'on') Draw.setTrack('on'); return; }
     }
     Draw.cancel(false, true);
   },
@@ -2156,7 +2218,7 @@ var Draw = {
   trackState: function () { return !GPS.track ? 'off' : (GPS.trackPaused ? 'paused' : 'on'); },
   setTrack: function (st) {
     if (st === 'off') { GPS.track = false; GPS.trackPaused = false; }
-    else if (st === 'on') { if (!GPS.track) GPS.trackLast = null; GPS.track = true; GPS.trackPaused = false; GPS.start(); if (GPS.pos && GPS.age() <= 10) GPS.trackPoint(); }
+    else if (st === 'on') { if (!GPS.track) { GPS.trackLast = null; Draw.tapLock = true; } GPS.track = true; GPS.trackPaused = false; GPS.start(); if (GPS.pos && GPS.age() <= 10) GPS.trackPoint(); }
     else if (st === 'paused') { GPS.track = true; GPS.trackPaused = true; }
     if (Draw.mode) { Draw.panel(); Draw.save(); }
   },
@@ -2202,7 +2264,7 @@ var Draw = {
   save: function () {
     if (!S.user) return;
     if (!Draw.mode || Draw.mode === 'measure' || Draw.mode === 'Point' || !Draw.coords.length) { LS.set(Draw.key(), null); return; }
-    LS.set(Draw.key(), JSON.stringify({ mode: Draw.mode, layerId: Draw.layer.id, target: Draw.target, coords: Draw.coords, src: Draw.src, track: Draw.trackState(), sidePoints: Draw.sidePoints, ts: new Date().toISOString() }));
+    LS.set(Draw.key(), JSON.stringify({ mode: Draw.mode, layerId: Draw.layer.id, target: Draw.target, coords: Draw.coords, src: Draw.src, track: Draw.trackState(), sidePoints: Draw.sidePoints, tapLock: !!Draw.tapLock, ts: new Date().toISOString() }));
   },
   restore: async function () {
     var d; try { d = JSON.parse(LS.get(Draw.key()) || 'null'); } catch (e) { d = null; }
@@ -2212,7 +2274,7 @@ var Draw = {
     var ok = await confirmBox('Lanjutkan rekaman?', 'Ada rekaman ' + ({ LineString: 'garis', Polygon: 'poligon' }[d.mode]) + ' "' + l.name + '" yang belum selesai (' + d.coords.length + ' vertex, ' + fmtDate(d.ts) + ').', 'Lanjutkan');
     if (!ok) { if (await confirmBox('Buang rekaman?', 'Rekaman ' + d.coords.length + ' vertex akan dihapus permanen.', 'Buang', true)) LS.set(Draw.key(), null); return; }
     if (l.project_id !== S.projectId) { S.projectId = l.project_id; MapView.refreshData(); }
-    Draw.start(d.mode, { layerId: l.id, featureId: d.target, coords: d.coords, src: d.src, sidePoints: d.sidePoints });
+    Draw.start(d.mode, { layerId: l.id, featureId: d.target, coords: d.coords, src: d.src, sidePoints: d.sidePoints, tapLock: d.tapLock });
     if (d.track !== 'off') Draw.setTrack('paused');
     toast('Rekaman dipulihkan' + (d.track !== 'off' ? ' — rekam jejak dijeda, tekan Lanjutkan.' : '.'), 'ok', 4000);
   },
@@ -2224,8 +2286,8 @@ var Draw = {
     var info = mt.area_m2 ? 'Luas ' + fmtNum(mt.area_m2, 1) + ' m² (' + fmtNum(mt.area_ha, 4) + ' ha) · Keliling ' + fmtNum(mt.perimeter_m, 1) + ' m' : (mt.length_m ? 'Panjang ' + fmtNum(mt.length_m, 1) + ' m' : (m === 'Point' ? 'Ketuk peta atau gunakan GPS.' : 'Ketuk peta untuk menambah vertex.'));
     var trackBadge = rec && ts === 'on' ? '<span class="badge b-approved">● Merekam jejak</span>' : (rec && ts === 'paused' ? '<span class="badge b-revision">⏸ Dijeda</span>' : '');
     var pls = rec ? Draw.pointLayers() : [], side = LS.get('umg_side_layer');
-    var trackBtns = !rec ? '' : (ts === 'off' ? '<button class="btn sm" data-d="track-on">Rekam jejak GPS</button>' :
-      (ts === 'on' ? '<button class="btn sm" data-d="track-pause">⏸ Jeda</button>' : '<button class="btn sm primary" data-d="track-on">▶ Lanjutkan</button>') + '<button class="btn sm dp-x" data-d="track-off" title="Hentikan penambahan vertex otomatis (vertex tetap)">■ Stop jejak</button>');
+    var trackBtns = !rec ? '' : (ts === 'off' ? '<button class="btn sm' + (Draw.tapLock ? ' primary' : '') + '" data-d="taplock" title="Kunci agar ketukan di peta tidak menambah vertex">' + (Draw.tapLock ? '🔒 Peta terkunci' : '🔓 Kunci peta') + '</button><button class="btn sm" data-d="track-on">Rekam jejak GPS</button>' :
+      '<button class="btn sm' + (Draw.tapLock ? ' primary' : '') + '" data-d="taplock" title="Kunci agar ketukan di peta tidak menambah vertex">' + (Draw.tapLock ? '🔒 Peta terkunci' : '🔓 Kunci peta') + '</button>' + (ts === 'on' ? '<button class="btn sm" data-d="track-pause">⏸ Jeda</button>' : '<button class="btn sm primary" data-d="track-on">▶ Lanjutkan</button>') + '<button class="btn sm dp-x" data-d="track-off" title="Hentikan penambahan vertex otomatis (vertex tetap)">■ Stop jejak</button>');
     var col = !!Draw.collapsed && m !== 'measure';
     p.classList.toggle('collapsed', col);
     p.innerHTML = '<div class="dp-head"><div class="dp-title"><b title="' + esc(name) + '">' + esc(name) + '</b><div class="small dp-info">' + info + '</div></div>' +
@@ -2234,7 +2296,7 @@ var Draw = {
       (m !== 'measure' ? '<div class="small dp-gps" data-gpslive>' + GPS.liveHtml() + '</div>' : '') +
       (m === 'measure' ? '<div class="seg"><button data-mt="line" class="' + (Draw.measureType !== 'area' ? 'on' : '') + '">Jarak</button><button data-mt="area" class="' + (Draw.measureType === 'area' ? 'on' : '') + '">Luas</button></div>' : '') +
       '<div class="row wrap">' + (m === 'Point' ? '<button class="btn sm primary" data-d="gpsavg">Ambil GPS (rata-rata 5 dtk)</button><button class="btn sm" data-d="gps1">GPS sekarang</button>' : '<button class="btn sm dp-x" data-d="undo"' + (Draw.coords.length ? '' : ' disabled') + '>Undo</button><button class="btn sm dp-x" data-d="gpsv">+ Vertex GPS</button>' + trackBtns + (m !== 'measure' ? '<button class="btn sm primary" data-d="done">Selesai</button>' : '')) +
-      '<button class="btn sm danger' + (m === 'measure' ? '' : ' dp-x') + '" data-d="cancel">' + (m === 'measure' ? 'Tutup' : 'Batal') + '</button></div>' +
+      (rec && Draw.parked().length ? '<button class="btn sm" data-d="parked">📂 Tersimpan (' + Draw.parked().length + ')</button>' : '') + '<button class="btn sm danger' + (m === 'measure' ? '' : ' dp-x') + '" data-d="cancel">' + (m === 'measure' ? 'Tutup' : 'Batal') + '</button></div>' +
       (rec || m === 'measure' ? '<div class="dp-x dp-cons">' + Cons.barHtml() + '</div>' : '') +
       (rec ? '<div class="row wrap" style="border-top:1px solid var(--line);padding-top:8px">' + (pls.length ?
         '<button class="btn sm primary" data-d="side">📍 Ambil titik GPS</button><select class="input dp-x" id="dp-side" style="width:auto;min-height:32px;padding:4px 8px" aria-label="Layer titik">' + pls.map(function (x) { return '<option value="' + esc(x.id) + '"' + (x.id === side ? ' selected' : '') + '>' + esc(x.name) + '</option>'; }).join('') + '</select>' +
@@ -2258,12 +2320,18 @@ var Draw = {
         else if (a === 'track-pause') Draw.setTrack('paused');
         else if (a === 'track-off') Draw.setTrack('off');
         else if (a === 'side') Draw.sidePoint(b);
+        else if (a === 'taplock') { Draw.tapLock = !Draw.tapLock; Draw.panel(); Draw.save(); toast(Draw.tapLock ? 'Ketuk peta dikunci — vertex hanya dari GPS / tombol.' : 'Ketuk peta aktif — setiap ketukan menambah vertex.', 'ok', 3000); }
+        else if (a === 'parked') Draw.openParked();
         else if (a === 'collapse') { Draw.collapsed = !Draw.collapsed; LS.set('umg_dp_col', Draw.collapsed ? '1' : '0'); Draw.panel(); }
       };
     });
   },
   confirmCancel: async function () {
-    if (Draw.mode && Draw.mode !== 'measure' && Draw.coords.length >= 2 && !(await confirmBox('Batalkan rekaman?', Draw.coords.length + ' vertex akan dibuang.', 'Buang', true))) return;
+    if (Draw.isRec()) {
+      var k = await choiceBox('Batalkan rekaman?', Draw.coords.length + ' vertex sudah terekam.', [{ key: 'stay', label: 'Lanjut merekam', cls: 'primary' }, { key: 'park', label: 'Simpan sementara' }, { key: 'drop', label: 'Buang rekaman', cls: 'danger' }]);
+      if (k === 'park' && Draw.park('tombol Batal')) { Draw.cancel(); toast('Rekaman disimpan sementara. Tekan lagi alat garis/poligon untuk melanjutkannya.', 'ok', 6000); return; }
+      if (k !== 'drop') return;
+    }
     Draw.cancel();
   },
   /** Ringkasan sumber posisi garis/poligon: berapa vertex dari GPS (rekam jejak / + Vertex GPS) vs digitasi. */
@@ -3131,7 +3199,7 @@ function bindGlobal() {
   $('#hd-avatar').onclick = function () { popMenu(this, [{ label: S.user.name + ' (' + ROLE_LBL[S.user.role] + ')', icon: 'profile', onClick: function () { App.show('profile'); } }].concat(S.user.photo ? [{ label: 'Lihat foto profil', icon: 'profile', onClick: function () { Zoom.open(S.user.photo, S.user.name); } }] : []).concat([{ label: 'Tema gelap/terang', icon: 'theme', onClick: Theme.toggle }, { label: I18N.lang === 'en' ? 'Bahasa Indonesia' : 'English', icon: 'about', onClick: function () { I18N.set(I18N.lang === 'en' ? 'id' : 'en'); } }, { label: 'Tentang & legal', icon: 'about', onClick: function () { App.show('about'); } }].concat(CONFIG.MODE !== 'demo' && !Install.standalone() ? [{ label: 'Pasang aplikasi di HP', icon: 'about', onClick: Install.run }] : []).concat([{ label: 'Keluar', icon: 'logout', onClick: Auth.logout }]))); };
   $('#pill-sync').onclick = function () { App.show('sync'); };
   $('#pill-net').onclick = function () { App.show('sync'); };
-  $$('[data-tool]').forEach(function (b) { b.onclick = function () { var t = b.getAttribute('data-tool'); if (Draw.mode === t) Draw.cancel(); else Draw.start(t); }; });
+  $$('[data-tool]').forEach(function (b) { b.onclick = function () { Draw.tool(b.getAttribute('data-tool')); }; });
   $('#btn-follow').onclick = function () { GPS.setFollow(!GPS.follow, true); };
   $('#btn-gps').onclick = function () { if (GPS.watch === null) { GPS.start(); GPS.setFollow(LS.get('umg_follow') !== '0', false); if (GPS.pos) MapView.map.easeTo({ center: [GPS.pos.lon, GPS.pos.lat], zoom: Math.max(MapView.map.getZoom(), 17) }); } else { GPS.stop(); MapView.drawGps(); } };
   $('#btn-layers').onclick = MapView.layerPanel;

@@ -12,7 +12,7 @@
  */
 'use strict';
 var SupaApi = (function () {
-  var STAGE = '2c'; var BUILD = '2c-org1';
+  var STAGE = '2c'; var BUILD = '2c-sesi1';
   var NEXT = {};   // semua aksi sudah dipindah
   var TIMEOUT = 45000;
   var sb = null;
@@ -405,7 +405,34 @@ var SupaApi = (function () {
         : 'Aksi tidak dikenal: ' + String(action).substr(0, 40) } };
     }
     try { return { ok: true, data: await h(payload || {}), server_time: new Date().toISOString() }; }
-    catch (e) { return { ok: false, error: toFail(e) }; }   // toFail melempar ulang bila jaringan → Api.call menandai e.network
+    catch (e) {
+      var f = toFail(e);   // toFail melempar ulang bila jaringan → Api.call menandai e.network
+      // Token akses (berlaku 1 jam) bisa kedaluwarsa saat HP tidur / aplikasi di latar belakang.
+      // Perbarui sesi diam-diam lalu ulangi SEKALI — jangan langsung keluarkan pengguna.
+      if (f.code === 'UNAUTHENTICATED' && action !== 'auth.login' && action !== 'auth.logout' && await refreshOnce()) {
+        try { return { ok: true, data: await h(payload || {}), server_time: new Date().toISOString() }; }
+        catch (e2) { return { ok: false, error: toFail(e2) }; }
+      }
+      return { ok: false, error: f };
+    }
+  }
+
+  var refreshing = null;
+  /** true = sesi berhasil diperbarui; false = sesi benar-benar habis (dicabut / ganti password); lempar netErr bila offline. */
+  function refreshOnce() {
+    if (refreshing) return refreshing;
+    refreshing = (async function () {
+      try {
+        var r = await withTimeout(client().auth.refreshSession());
+        if (r && r.error) {
+          var er = r.error;
+          if (er.name === 'AuthRetryableFetchError' || er.status === 0 || isNet(er)) throw netErr(navigator.onLine ? 'Tidak dapat terhubung ke Supabase.' : 'Perangkat sedang offline.');
+          return false;
+        }
+        return !!(r && r.data && r.data.session);
+      } finally { setTimeout(function () { refreshing = null; }, 0); }
+    })();
+    return refreshing;
   }
 
   /** Penyesuaian kecil tampilan login (tanpa mengubah desain): kolom Username → Email. */
