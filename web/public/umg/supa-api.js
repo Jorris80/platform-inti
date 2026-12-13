@@ -12,7 +12,7 @@
  */
 'use strict';
 var SupaApi = (function () {
-  var STAGE = '2c'; var BUILD = '2c-sesi1';
+  var STAGE = '2c'; var BUILD = '2c-kunci1';
   var NEXT = {};   // semua aksi sudah dipindah
   var TIMEOUT = 45000;
   var sb = null;
@@ -265,6 +265,7 @@ var SupaApi = (function () {
   H['projects.save'] = async function (p) { await needSession(); return rpc('umg2_project_save', { p_org: (await needOrg()), p: p }); };
   H['projects.delete'] = async function (p) { await needSession(); return rpc('umg2_project_delete', { p_org: (await needOrg()), p_id: String(p.id || '') }); };
   H['layers.save'] = async function (p) { await needSession(); return rpc('umg2_layer_save', { p_org: (await needOrg()), p: p }); };
+  H['layers.lock'] = async function (p) { await needSession(); return rpc('umg2_layer_lock', { p_org: (await needOrg()), p_id: String(p.id || ''), p_locked: !!p.locked }); };
   H['layers.delete'] = async function (p) { await needSession(); return rpc('umg2_layer_delete', { p_org: (await needOrg()), p_id: String(p.id || '') }); };
 
   // ---------------------------------------------------------------- TAHAP 2c: pengaturan & akun
