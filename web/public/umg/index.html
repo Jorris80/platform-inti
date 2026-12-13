@@ -77,6 +77,7 @@ main{grid-area:main;position:relative;overflow:hidden}
 .dp-head{display:flex;gap:8px;align-items:flex-start}.dp-title{flex:1;min-width:0}.dp-title b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .dp-badges{display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex:none}.dp-col{min-height:30px;width:30px;min-width:30px;font-size:16px}
 .draw-panel.collapsed .dp-x,.draw-panel.collapsed .dp-info{display:none!important}
+.lyr-ord{display:inline-flex}.lyr-ord .btn,.lyr .lyr-lk{padding:2px 7px;min-width:0}.lyr .lyr-lk.on{background:var(--warn-bg,#fef3c7)}
 #btn-north .needle{transform-origin:12px 12px;transition:transform .15s}
 .dp-gps{padding:6px 8px;margin:6px 0;border-radius:8px;background:var(--panel-2);border:1px solid var(--line);line-height:1.5}.dp-gps .dot{display:inline-block;margin-right:6px;vertical-align:middle}
 .draw-panel{position:absolute;left:50%;transform:translateX(-50%);bottom:24px;z-index:6;background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);padding:10px 12px;display:flex;flex-direction:column;gap:8px;max-width:calc(100% - 20px);width:560px}
@@ -279,9 +280,9 @@ table.t td.num,table.t th.num{width:1%;text-align:right;color:var(--muted)}
 <div id="toasts"></div>
 <noscript>Aplikasi ini membutuhkan JavaScript.</noscript>
 
-<script src="config.js?v=5-2"></script>
-<script src="supabase.js?v=5-2"></script>
-<script src="supa-api.js?v=5-2"></script>
+<script src="config.js?v=6-1"></script>
+<script src="supabase.js?v=6-1"></script>
+<script src="supa-api.js?v=6-1"></script>
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js" crossorigin="anonymous"></script>
 <script src="https://unpkg.com/pmtiles@3.2.1/dist/pmtiles.js" crossorigin="anonymous"></script>
 <script>
@@ -1031,7 +1032,7 @@ var LEGAL_EN = {
  * Mode: 'gas' (HtmlService/google.script.run), 'remote' (PWA GitHub Pages -> fetch Web App), 'demo' (backend emulasi di browser).
  */
 'use strict';
-var APP_VERSION = '1.12.1', APP_BUILD = '2026-12-12';
+var APP_VERSION = '1.13.0', APP_BUILD = '2026-12-13';
 /** Keterangan sumber posisi fitur: GPS titik, rekam jejak GPS, campuran, atau digitasi manual. */
 function posSource(f, short) {
   var g = f.gps || {}, n = g.samples || 0, acc = g.accuracy ? '±' + fmtNum(g.accuracy, 1) + ' m' : '';
@@ -1514,6 +1515,27 @@ var MediaCache = {
   }
 };
 
+// ======================================================= URUTAN & KUNCI LAYER (tersimpan di perangkat ini)
+var LyrPref = {
+  _get: function (k) { try { var v = JSON.parse(LS.get(k) || '[]'); return Array.isArray(v) ? v : []; } catch (e) { return []; } },
+  order: function () { return LyrPref._get('umg_lyr_order'); },
+  locks: function () { return LyrPref._get('umg_lyr_lock'); },
+  locked: function (id) { return !!id && LyrPref.locks().indexOf(id) >= 0; },
+  setLock: function (id, on) { var a = LyrPref.locks().filter(function (x) { return x !== id; }); if (on) a.push(id); LS.set('umg_lyr_lock', a.length ? JSON.stringify(a) : null); },
+  /** Urutkan layer: paling atas di peta = paling awal di daftar. Layer yang belum pernah diatur ada di bawah. */
+  sorted: function (lyrs) { var o = LyrPref.order(); return lyrs.slice().sort(function (a, b) { var ia = o.indexOf(a.id), ib = o.indexOf(b.id); if (ia < 0 && ib < 0) return 0; if (ia < 0) return 1; if (ib < 0) return -1; return ia - ib; }); },
+  move: function (id, dir) {
+    var ids = LyrPref.sorted(S.layers.filter(function (l) { return l.project_id === S.projectId && !l.deleted; })).map(function (l) { return l.id; }), i = ids.indexOf(id), j = i + dir;
+    if (i < 0 || j < 0 || j >= ids.length) return false;
+    ids.splice(j, 0, ids.splice(i, 1)[0]);
+    LS.set('umg_lyr_order', JSON.stringify(ids.concat(LyrPref.order().filter(function (x) { return ids.indexOf(x) < 0; })))); return true;
+  },
+  /** Nilai urutan gambar per layer (lebih besar = digambar di atas). */
+  zmap: function () { var m = {}; LyrPref.order().forEach(function (id, i) { m[id] = 10000 - i; }); return m; },
+  /** true + notifikasi bila layer terkunci. */
+  blocked: function (id, what) { if (!LyrPref.locked(id)) return false; var l = layerById(id); toast('🔒 Layer "' + (l ? l.name : id) + '" terkunci, tidak bisa ' + what + '. Pilih layer lain di atas peta, atau buka kunci di panel Layer.', 'err', 6000); return true; }
+};
+
 // ======================================================= ELEVASI (mdpl)
 /** Tinggi GPS → meter di atas permukaan laut (mdpl). Browser Android/desktop memberi tinggi di atas elipsoid WGS84,
  *  jadi dikurangi undulasi geoid EGM96 (grid 0,5° wilayah Indonesia, 90–145° BT, 15° LS–10° LU). iOS sudah memberi mdpl. */
@@ -1744,11 +1766,11 @@ var MapView = {
     if (!m.getSource('draft')) m.addSource('draft', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
     if (!m.getSource('gps')) m.addSource('gps', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
     var add = function (l) { if (!m.getLayer(l.id)) m.addLayer(l); };
-    add({ id: 'f-fill', type: 'fill', source: 'feat', filter: ['==', ['geometry-type'], 'Polygon'], paint: { 'fill-color': ['get', 'color'], 'fill-opacity': 0.22 } });
-    add({ id: 'f-line', type: 'line', source: 'feat', filter: ['all', ['in', ['geometry-type'], ['literal', ['LineString', 'Polygon']]], ['!', ['get', 'pending']]], paint: { 'line-color': ['get', 'color'], 'line-width': ['case', ['get', 'sel'], 4, 2.2] } });
-    add({ id: 'f-line-p', type: 'line', source: 'feat', filter: ['all', ['in', ['geometry-type'], ['literal', ['LineString', 'Polygon']]], ['get', 'pending']], paint: { 'line-color': ['get', 'color'], 'line-width': ['case', ['get', 'sel'], 4, 2.6], 'line-dasharray': [2, 1.5] } });
-    add({ id: 'f-pt', type: 'circle', source: 'feat', filter: ['all', ['==', ['geometry-type'], 'Point'], ['!', ['has', 'icon']]], paint: { 'circle-radius': ['case', ['get', 'sel'], 9, 6.5], 'circle-color': ['get', 'color'], 'circle-stroke-width': 2.2, 'circle-stroke-color': ['case', ['get', 'pending'], '#f97316', '#ffffff'] } });
-    add({ id: 'f-sym', type: 'symbol', source: 'feat', filter: ['all', ['==', ['geometry-type'], 'Point'], ['has', 'icon']], layout: { 'icon-image': ['get', 'icon'], 'icon-size': ['case', ['get', 'sel'], 1.3, 1], 'icon-allow-overlap': true, 'icon-ignore-placement': true, 'symbol-sort-key': ['case', ['get', 'sel'], 1, 0] } });
+    add({ id: 'f-fill', type: 'fill', source: 'feat', filter: ['==', ['geometry-type'], 'Polygon'], layout: { 'fill-sort-key': ['get', 'z'] }, paint: { 'fill-color': ['get', 'color'], 'fill-opacity': 0.22 } });
+    add({ id: 'f-line', type: 'line', source: 'feat', filter: ['all', ['in', ['geometry-type'], ['literal', ['LineString', 'Polygon']]], ['!', ['get', 'pending']]], layout: { 'line-sort-key': ['get', 'z'] }, paint: { 'line-color': ['get', 'color'], 'line-width': ['case', ['get', 'sel'], 4, 2.2] } });
+    add({ id: 'f-line-p', type: 'line', source: 'feat', filter: ['all', ['in', ['geometry-type'], ['literal', ['LineString', 'Polygon']]], ['get', 'pending']], layout: { 'line-sort-key': ['get', 'z'] }, paint: { 'line-color': ['get', 'color'], 'line-width': ['case', ['get', 'sel'], 4, 2.6], 'line-dasharray': [2, 1.5] } });
+    add({ id: 'f-pt', type: 'circle', source: 'feat', filter: ['all', ['==', ['geometry-type'], 'Point'], ['!', ['has', 'icon']]], layout: { 'circle-sort-key': ['get', 'z'] }, paint: { 'circle-radius': ['case', ['get', 'sel'], 9, 6.5], 'circle-color': ['get', 'color'], 'circle-stroke-width': 2.2, 'circle-stroke-color': ['case', ['get', 'pending'], '#f97316', '#ffffff'] } });
+    add({ id: 'f-sym', type: 'symbol', source: 'feat', filter: ['all', ['==', ['geometry-type'], 'Point'], ['has', 'icon']], layout: { 'symbol-sort-key': ['get', 'z'], 'icon-image': ['get', 'icon'], 'icon-size': ['case', ['get', 'sel'], 1.3, 1], 'icon-allow-overlap': true, 'icon-ignore-placement': true, 'symbol-sort-key': ['case', ['get', 'sel'], 1, 0] } });
     if (!m.getSource('lbl')) m.addSource('lbl', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
     add({ id: 'lbl', type: 'symbol', source: 'lbl', layout: { 'icon-image': ['get', 'img'], 'icon-anchor': ['case', ['==', ['get', 'pt'], 1], 'left', 'center'], 'icon-offset': ['case', ['==', ['get', 'pt'], 1], ['literal', [13, 0]], ['literal', [0, 0]]], 'icon-allow-overlap': false, 'icon-padding': 1 } });
     Editor.addLayers(add, m);
@@ -1774,9 +1796,10 @@ var MapView = {
     try { Calc.run(); } catch (e) { console.warn('calc', e); }
     MapView.fillSelectors();
     if (!MapView.ready) return;
-    var list = Editor.overlay(MapView.visibleFeatures());
+    var list = Editor.overlay(MapView.visibleFeatures()), zm = LyrPref.zmap();
+    list = list.map(function (f, i) { return { f: f, z: zm[f.layer_id] || 0, i: i }; }).sort(function (a, b) { return a.z - b.z || a.i - b.i; }).map(function (x) { return x.f; });
     var fc = { type: 'FeatureCollection', features: list.map(function (f) {
-      var l = layerById(f.layer_id), g = Editor.geomOf(f), st = Sym.styleFor(l, f.attrs), pr = { id: f.id, color: st.color, pending: !!f._pending || !!(Editor.on && (Editor.work[f.id] || f._added)), sel: MapView.popupFeature === f.id, hl: Select.ids.has(f.id) };
+      var l = layerById(f.layer_id), g = Editor.geomOf(f), st = Sym.styleFor(l, f.attrs), pr = { id: f.id, color: st.color, pending: !!f._pending || !!(Editor.on && (Editor.work[f.id] || f._added)), sel: MapView.popupFeature === f.id, hl: Select.ids.has(f.id), z: zm[f.layer_id] || 0 };
       if (g.type === 'Point' && !Sym.plain(l)) pr.icon = Sym.imageId(st.symbol, st.color, st.mode, st.size, pr.pending);
       return { type: 'Feature', geometry: g, properties: pr };
     }) };
@@ -1788,9 +1811,9 @@ var MapView = {
     var sp = $('#sel-project'), sl = $('#sel-layer'); if (!sp) return;
     var projs = S.projects.filter(function (p) { return p.status !== 'archived' || p.id === S.projectId; });
     sp.innerHTML = projs.length ? projs.map(function (p) { return '<option value="' + esc(p.id) + '"' + (p.id === S.projectId ? ' selected' : '') + '>' + esc(p.name) + '</option>'; }).join('') : '<option value="">Belum ada proyek</option>';
-    var lyrs = S.layers.filter(function (l) { return l.project_id === S.projectId && l.geom_type !== 'None'; });
+    var lyrs = LyrPref.sorted(S.layers.filter(function (l) { return l.project_id === S.projectId && l.geom_type !== 'None'; }));
     if (!lyrs.find(function (l) { return l.id === S.layerId; })) S.layerId = (lyrs[0] || {}).id || '';
-    sl.innerHTML = lyrs.length ? lyrs.map(function (l) { return '<option value="' + esc(l.id) + '"' + (l.id === S.layerId ? ' selected' : '') + '>' + esc(l.name) + ' (' + ({ Point: 'titik', LineString: 'garis', Polygon: 'poligon' }[l.geom_type]) + ')</option>'; }).join('') : '<option value="">Belum ada layer</option>';
+    sl.innerHTML = lyrs.length ? lyrs.map(function (l) { return '<option value="' + esc(l.id) + '"' + (l.id === S.layerId ? ' selected' : '') + '>' + (LyrPref.locked(l.id) ? '🔒 ' : '') + esc(l.name) + ' (' + ({ Point: 'titik', LineString: 'garis', Polygon: 'poligon' }[l.geom_type]) + ')</option>'; }).join('') : '<option value="">Belum ada layer</option>';
   },
   /** Putar & miring peta dengan 2 jari: default DIKUNCI agar peta tidak tergeser tanpa sengaja. */
   rotateAllowed: function () { return LS.get('umg_map_rotate') === '1'; },
@@ -1863,12 +1886,14 @@ var MapView = {
   layerPanel: function () {
     var p = $('#layer-panel');
     if (!p.classList.contains('hidden')) { MapView.closePanel(); return; }
-    var bm = LS.get('umg_basemap') || 'osm', lyrs = S.layers.filter(function (l) { return l.project_id === S.projectId; });
+    var bm = LS.get('umg_basemap') || 'osm', lyrs = LyrPref.sorted(S.layers.filter(function (l) { return l.project_id === S.projectId; }));
     p.innerHTML = '<div class="row"><b class="grow">Layer &amp; Basemap</b><button class="btn icon ghost sm" data-close>✕</button></div>' +
       '<h4>Basemap</h4><div class="seg">' + [['osm', 'OSM'], ['maptiler', 'MapTiler'], ['xyz', 'XYZ'], ['none', 'Kosong']].map(function (o) { return '<button data-bm="' + o[0] + '" class="' + (bm === o[0] ? 'on' : '') + '">' + o[1] + '</button>'; }).join('') + '</div>' +
       '<div class="' + (bm === 'maptiler' ? '' : 'hidden') + '" id="mt-box" style="margin-top:8px"></div>' +
       '<div class="' + (bm === 'xyz' ? '' : 'hidden') + '" style="margin-top:8px"><input class="input small mono" id="xyz-url" placeholder="https://server/{z}/{x}/{y}.png" value="' + esc(LS.get('umg_xyz') || '') + '"><button class="btn sm" id="xyz-save" style="margin-top:6px">Terapkan</button></div>' +
-      '<h4>Layer data</h4>' + (lyrs.length ? lyrs.map(function (l) { return '<label class="lyr"><input type="checkbox" data-ly="' + esc(l.id) + '"' + (S.hiddenLayers.has(l.id) ? '' : ' checked') + '>' + Sym.layerIcon(l, 16) + '<span class="grow">' + esc(l.name) + '</span>' + (Query.defs()[l.id] ? '<button type="button" class="btn sm ghost lyr-f" data-unfilter="' + esc(l.id) + '" title="Filter aktif: ' + esc(Query.text(Query.defs()[l.id])) + ' — ketuk untuk menghapus">⏷ filter ✕</button>' : '') + (l.style && l.style.label && l.style.label.field ? '<button type="button" class="btn sm ghost lyr-lb' + (Labels.active(l) ? ' on' : '') + '" data-lbl="' + esc(l.id) + '" title="Label on/off">Aa</button>' : '') + '<span class="small muted lyr-n" translate="no">' + Calc.layerStat(l) + '</span></label>'; }).join('') : '<div class="small muted">Belum ada layer.</div>') +
+      '<h4>Layer data</h4>' + (lyrs.length > 1 ? '<div class="small muted" style="margin:-4px 0 6px">▲▼ = urutan tampil (atas = di atas layer sejenis). 🔒 = kunci agar tidak bisa ditambah/diubah/dihapus.</div>' : '') + (lyrs.length ? lyrs.map(function (l) { return '<label class="lyr"><input type="checkbox" data-ly="' + esc(l.id) + '"' + (S.hiddenLayers.has(l.id) ? '' : ' checked') + '>' + Sym.layerIcon(l, 16) + '<span class="grow">' + esc(l.name) + '</span>' + (Query.defs()[l.id] ? '<button type="button" class="btn sm ghost lyr-f" data-unfilter="' + esc(l.id) + '" title="Filter aktif: ' + esc(Query.text(Query.defs()[l.id])) + ' — ketuk untuk menghapus">⏷ filter ✕</button>' : '') + (l.style && l.style.label && l.style.label.field ? '<button type="button" class="btn sm ghost lyr-lb' + (Labels.active(l) ? ' on' : '') + '" data-lbl="' + esc(l.id) + '" title="Label on/off">Aa</button>' : '') + '<span class="small muted lyr-n" translate="no">' + Calc.layerStat(l) + '</span>' +
+        (lyrs.length > 1 ? '<span class="lyr-ord"><button type="button" class="btn sm ghost" data-lup="' + esc(l.id) + '" title="Naikkan (tampil di atas)"' + (lyrs[0] === l ? ' disabled' : '') + '>▲</button><button type="button" class="btn sm ghost" data-ldn="' + esc(l.id) + '" title="Turunkan"' + (lyrs[lyrs.length - 1] === l ? ' disabled' : '') + '>▼</button></span>' : '') +
+        '<button type="button" class="btn sm ghost lyr-lk' + (LyrPref.locked(l.id) ? ' on' : '') + '" data-llk="' + esc(l.id) + '" title="' + (LyrPref.locked(l.id) ? 'Terkunci — ketuk untuk membuka' : 'Kunci edit layer ini') + '">' + (LyrPref.locked(l.id) ? '🔒' : '🔓') + '</button></label>'; }).join('') : '<div class="small muted">Belum ada layer.</div>') +
       '<h4>Layer referensi</h4><div id="ov-box"></div>' +
       '<h4>Foto udara (PMTiles)</h4><div id="pmt-box"></div>';
     p.classList.remove('hidden');
@@ -1881,6 +1906,14 @@ var MapView = {
     var xs = $('#xyz-save', p); if (xs) xs.onclick = function () { var u = $('#xyz-url').value.trim(); if (!/^https:\/\/.+\{z\}.+\{x\}.+\{y\}/.test(u)) return toast('URL XYZ harus HTTPS dan memuat {z}/{x}/{y}.', 'err'); LS.set('umg_xyz', u); MapView.restyle(); };
     $$('[data-lbl]', p).forEach(function (b) { b.onclick = function (e) { e.preventDefault(); var id = b.getAttribute('data-lbl'), l = layerById(id); if (!l.style.label.on) return toast('Label belum diaktifkan di pengaturan layer (Proyek & Layer › Edit › Label).', 'err', 5000); Labels.setOff(id, Labels.active(l)); b.classList.toggle('on', Labels.active(l)); }; });
     $$('[data-unfilter]', p).forEach(function (b) { b.onclick = function (e) { e.preventDefault(); Query.setDef(b.getAttribute('data-unfilter'), null); p.classList.add('hidden'); MapView.layerPanel(); }; });
+    $$('[data-lup],[data-ldn]', p).forEach(function (b) { b.onclick = function (e) { e.preventDefault(); var id = b.getAttribute('data-lup') || b.getAttribute('data-ldn'); if (LyrPref.move(id, b.hasAttribute('data-lup') ? -1 : 1)) { MapView.refreshData(); p.classList.add('hidden'); MapView.layerPanel(); } }; });
+    $$('[data-llk]', p).forEach(function (b) { b.onclick = function (e) {
+      e.preventDefault(); var id = b.getAttribute('data-llk'), on = !LyrPref.locked(id), l = layerById(id);
+      if (on && Draw.mode && Draw.mode !== 'measure' && Draw.layer && Draw.layer.id === id) return toast('Selesaikan atau simpan sementara dulu rekaman di layer "' + l.name + '" sebelum menguncinya.', 'err', 5000);
+      LyrPref.setLock(id, on); MapView.fillSelectors();
+      toast(on ? '🔒 Layer "' + l.name + '" dikunci di perangkat ini: tidak bisa ditambah, diubah, atau dihapus.' : '🔓 Layer "' + l.name + '" bisa diedit lagi.', 'ok', 4000);
+      p.classList.add('hidden'); MapView.layerPanel();
+    }; });
     $$('[data-ly]', p).forEach(function (c) { c.onchange = function () { var id = c.getAttribute('data-ly'); if (c.checked) S.hiddenLayers.delete(id); else S.hiddenLayers.add(id); MapView.refreshData(); }; });
   }
 };
@@ -2133,7 +2166,8 @@ var Draw = {
       if (S.license.read_only) return toast(S.license.message || 'Lisensi baca-saja.', 'err');
       var l = layerById(opt.layerId || S.layerId);
       if (!l) return toast('Pilih/buat layer terlebih dahulu (menu Proyek & Layer).', 'err');
-      if (l.geom_type !== mode) { var alt = S.layers.find(function (x) { return x.project_id === S.projectId && x.geom_type === mode; }); if (!alt) return toast('Tidak ada layer ' + ({ Point: 'titik', LineString: 'garis', Polygon: 'poligon' }[mode]) + ' di proyek ini.', 'err'); l = alt; S.layerId = l.id; MapView.fillSelectors(); }
+      if (l.geom_type !== mode) { var sm = LyrPref.sorted(S.layers.filter(function (x) { return x.project_id === S.projectId && x.geom_type === mode && !x.deleted; })), alt = sm.find(function (x) { return !LyrPref.locked(x.id); }) || sm[0]; if (alt && !LyrPref.locked(alt.id)) setTimeout(function () { toast('Merekam ke layer "' + alt.name + '".', 'ok', 3000); }, 0); if (!alt) return toast('Tidak ada layer ' + ({ Point: 'titik', LineString: 'garis', Polygon: 'poligon' }[mode]) + ' di proyek ini.', 'err'); l = alt; S.layerId = l.id; MapView.fillSelectors(); }
+      if (LyrPref.blocked(l.id, 'ditambah data baru')) return;
       Draw.layer = l;
     }
     if (Draw.isRec() && !Draw.park('pindah alat', prevLayer)) return toast('Rekaman aktif gagal disimpan sementara (memori perangkat penuh?). Selesaikan atau batalkan dulu.', 'err', 6000);
@@ -2230,7 +2264,7 @@ var Draw = {
     else if (st === 'paused') { GPS.track = true; GPS.trackPaused = true; }
     if (Draw.mode) { Draw.panel(); Draw.save(); }
   },
-  pointLayers: function () { return S.layers.filter(function (x) { return x.project_id === (Draw.layer ? Draw.layer.project_id : S.projectId) && x.geom_type === 'Point'; }); },
+  pointLayers: function () { return LyrPref.sorted(S.layers.filter(function (x) { return x.project_id === (Draw.layer ? Draw.layer.project_id : S.projectId) && x.geom_type === 'Point' && !LyrPref.locked(x.id); })); },
   /** Ambil titik GPS (fitur titik terpisah) di tengah rekaman garis/poligon tanpa menghentikan rekaman. */
   sidePoint: async function (btn) {
     var pls = Draw.pointLayers(); if (!pls.length) return toast('Proyek ini belum punya layer titik.', 'err');
@@ -2379,6 +2413,7 @@ var FeatureForm = {
   open: function (f, opts) {
     opts = opts || {}; var done = false;
     var l = layerById(f.layer_id); if (!l) return toast('Layer tidak ditemukan.', 'err');
+    if (LyrPref.blocked(l.id, S.features.has(f.id) ? 'diubah' : 'ditambah data baru')) return;
     var photos = (f.photos || []).slice(), mt = f.geometry ? Geo.metrics(f.geometry) : {};
     var fields = (l.schema || []).map(function (fd) {
       var v = (f.attrs || {})[fd.key]; v = v === undefined || v === null ? '' : v;
@@ -2496,7 +2531,7 @@ var Detail = {
     var l = layerById(f.layer_id) || { name: '?', schema: [] }, mt = f.metrics && Object.keys(f.metrics).length ? f.metrics : (f.geometry ? Geo.metrics(f.geometry) : {});
     var rows = (l.schema || []).map(function (fd) { var v = (f.attrs || {})[fd.key], par = fd.type === 'relation' ? relFind(fd, v) : null; return '<tr><th translate="no">' + esc(fd.label) + (fd.unique ? ' <span class="badge pk" title="ID unik (primary key)">🔑</span>' : '') + '</th><td translate="no">' + (par ? '<a href="#" data-goto="' + esc(par.id) + '">' + esc(fmtAttr(fd, v)) + '</a>' : esc(fmtAttr(fd, v))) + (fd.type === 'date' && fd.locked ? ' <span class="small muted">🔒</span>' : '') + '</td></tr>'; }).join('');
     var groups = relatedGroups(f);
-    var mine = f.created_by === S.user.id, editable = !S.license.read_only && (can('feature.write.any') || (can('feature.write.own') && mine && ['draft', 'revision', 'submitted'].indexOf(f.status) >= 0));
+    var mine = f.created_by === S.user.id, lyrLocked = LyrPref.locked(f.layer_id), editable = !lyrLocked && !S.license.read_only && (can('feature.write.any') || (can('feature.write.own') && mine && ['draft', 'revision', 'submitted'].indexOf(f.status) >= 0));
     var body = '<div class="row wrap">' + badge(f.status) + (f._pending ? '<span class="badge b-pending">Belum tersinkron</span>' : '') + '<span class="badge">' + esc(l.name) + '</span><span class="badge">v' + (f.version || 0) + '</span></div>' +
       '<div class="tscroll"><table class="t"><tbody>' + rows +
       (mt.area_m2 ? '<tr><th>Luas</th><td>' + fmtNum(mt.area_m2, 1) + ' m² · ' + fmtNum(mt.area_ha, 4) + ' ha</td></tr><tr><th>Keliling</th><td>' + fmtNum(mt.perimeter_m, 1) + ' m</td></tr>' : '') +
@@ -2512,6 +2547,7 @@ var Detail = {
         return '<div class="card rel-card" style="padding:10px"><div class="row wrap"><b class="grow">Data terkait: ' + esc(g.layer.name) + ' <span class="badge">' + g.items.length + '</span></b>' + (g.field.target_key ? '<span class="small muted">kunci: ' + esc(g.key || '—') + '</span>' : '') + (canAdd ? '<button class="btn sm primary" data-addrel="' + gi + '">+ Tambah</button>' : '') + '</div><div data-relbox="' + gi + '">' + RelTable.html(g, gi) + '</div></div>';
       }).join('');
     var btns = [{ label: 'Tutup' }].concat(f.geometry ? [{ label: 'Zoom', onClick: function () { App.show('map'); MapView.fit([f]); return true; } }] : []);
+    if (lyrLocked && !f.deleted) btns.push({ label: '🔒 Layer terkunci', onClick: function () { LyrPref.blocked(f.layer_id, 'diubah atau dihapus'); return false; } });
     if (editable) {
       btns.push({ label: 'Hapus', cls: 'danger', onClick: async function () { var nrel = groups.reduce(function (a, g) { return a + g.items.length; }, 0); if (nrel) { toast('Tidak bisa dihapus: masih ada ' + nrel + ' data terkait. Hapus data terkait dulu.', 'err', 6000); return false; } if (!(await confirmBox('Hapus data', 'Hapus data ini? Penghapusan akan disinkronkan ke server.', 'Hapus', true))) return false; await Sync.enqueue({ type: 'delete', data: { id: f.id } }); toast('Dihapus.', 'ok'); return true; } });
       btns.push({ label: 'Edit', cls: 'primary', onClick: function () { setTimeout(function () { FeatureForm.open(f); }, 0); return true; } });
@@ -3224,7 +3260,7 @@ function bindGlobal() {
   $('#btn-query').onclick = function () { Query.open(); };
   $('#btn-edit').onclick = function () { if (Editor.on) Editor.stop(); else Editor.start(); };
   $('#sel-project').onchange = function (e) { S.projectId = e.target.value; MapView.refreshData(); S.rendered = {}; };
-  $('#sel-layer').onchange = function (e) { S.layerId = e.target.value; };
+  $('#sel-layer').onchange = function (e) { S.layerId = e.target.value; var l = layerById(S.layerId); if (l && LyrPref.locked(l.id)) toast('🔒 Layer "' + l.name + '" terkunci, hanya untuk dilihat.', '', 3500); };
   function net() { S.online = navigator.onLine; var p = $('#pill-net'); $('.dot', p).className = 'dot' + (S.online ? '' : ' off'); $('.lbl', p).textContent = CONFIG.MODE === 'demo' ? 'Demo' : (S.online ? 'Online' : 'Offline'); if (S.online) { Sync.backoff = 2000; Sync.schedule(500); } }
   window.addEventListener('online', net); window.addEventListener('offline', net); net();
   document.addEventListener('visibilitychange', function () { if (!document.hidden && S.user) Sync.schedule(300); });
@@ -5293,7 +5329,7 @@ var Editor = {
   GROUPS: { 1: 'Pilih & ubah', 2: 'Potong & hapus bagian', 3: 'Gabung, buat & salin', 4: 'Topologi' },
   clip: null,
   geomOf: function (f) { return (Editor.on && Editor.work[f.id]) || f.geometry; },
-  canEdit: function (f) { return !S.license.read_only && (can('feature.write.any') || (can('feature.write.own') && f.created_by === S.user.id && ['draft', 'revision', 'submitted'].indexOf(f.status) >= 0)); },
+  canEdit: function (f) { return !LyrPref.locked(f.layer_id) && !S.license.read_only && (can('feature.write.any') || (can('feature.write.own') && f.created_by === S.user.id && ['draft', 'revision', 'submitted'].indexOf(f.status) >= 0)); },
   start: function () {
     if (!can('feature.write.own') && !can('feature.write.any')) return toast('Role Anda hanya dapat melihat data.', 'err');
     if (Draw.mode) return toast('Selesaikan rekaman yang sedang berjalan dulu.', 'err');
@@ -5351,6 +5387,7 @@ var Editor = {
     return list.filter(function (f) { return !Editor.removed.has(f.id); }).concat(Editor.added.filter(function (f) { return !S.hiddenLayers.has(f.layer_id); }));
   },
   setTool: function (t) {
+    if (t !== 'select' && t !== 'copy' && LyrPref.blocked(S.layerId, 'diedit dengan alat editor')) return;
     var act = { merge: Editor.merge, union: Editor.union, buffer: Editor.buffer, explode: Editor.explode, cpoints: Editor.constructPoints, xy: Editor.xyDialog, copy: Editor.copy, paste: Editor.paste, topo: function () { Topo.open(); } }[t];
     var sel = Editor.selected();
     if (['select', 'clip', 'xy', 'paste', 'cut', 'erase_in', 'erase_out', 'topo'].indexOf(t) < 0 && !sel.length) return toast('Pilih fitur terlebih dahulu (alat Pilih atau Query).', 'err');
