@@ -280,9 +280,9 @@ table.t td.num,table.t th.num{width:1%;text-align:right;color:var(--muted)}
 <div id="toasts"></div>
 <noscript>Aplikasi ini membutuhkan JavaScript.</noscript>
 
-<script src="config.js?v=7-1"></script>
-<script src="supabase.js?v=7-1"></script>
-<script src="supa-api.js?v=7-1"></script>
+<script src="config.js?v=8-1"></script>
+<script src="supabase.js?v=8-1"></script>
+<script src="supa-api.js?v=8-1"></script>
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js" crossorigin="anonymous"></script>
 <script src="https://unpkg.com/pmtiles@3.2.1/dist/pmtiles.js" crossorigin="anonymous"></script>
 <script>
@@ -1032,7 +1032,7 @@ var LEGAL_EN = {
  * Mode: 'gas' (HtmlService/google.script.run), 'remote' (PWA GitHub Pages -> fetch Web App), 'demo' (backend emulasi di browser).
  */
 'use strict';
-var APP_VERSION = '1.14.0', APP_BUILD = '2026-12-13';
+var APP_VERSION = '1.15.0', APP_BUILD = '2026-12-13';
 /** Keterangan sumber posisi fitur: GPS titik, rekam jejak GPS, campuran, atau digitasi manual. */
 function posSource(f, short) {
   var g = f.gps || {}, n = g.samples || 0, acc = g.accuracy ? '±' + fmtNum(g.accuracy, 1) + ' m' : '';
@@ -1410,6 +1410,7 @@ var App = {
     Sync.schedule(800);
   },
   applyBoot: function (b) {
+    clearTimeout(App._refT); App._refT = setTimeout(function () { TeamRef.sync().then(TeamRef.refreshPanels); }, 2000);
     S.user = b.user; S.org = b.org; S.perms = b.perms || []; S.settings = b.settings || {}; S.license = b.license || {};
     S.projects = b.projects || []; S.layers = b.layers || []; S.users = b.users || []; S.serverApp = b.app || {};
     if (!S.projects.find(function (p) { return p.id === S.projectId; })) S.projectId = (S.projects.find(function (p) { return p.status !== 'archived'; }) || S.projects[0] || {}).id || '';
@@ -2116,6 +2117,7 @@ var PMT = {
     try {
       if (a && a.name) { var rec = await IDB.get('pmtiles', a.name); if (rec) await PMT.attach({ name: rec.name, blob: rec.blob }, { fit: false, label: rec.name + ' (offline)' }); }
       else if (a && a.url && S.online) await PMT.attach(a.url, { fit: false });
+      else if (a && a.team && S.online && TeamRef.on()) { var tr = ((await Api.call('refs.list')) || []).find(function (x) { return x.id === a.team; }); if (tr) await TeamRef.attachPmt(tr, { fit: false }); }
     } catch (e) { console.warn('PMTiles restore', e); }
   },
   /** Unduh seluruh arsip ke IndexedDB agar dapat dipakai tanpa internet. */
@@ -2154,8 +2156,8 @@ var PMT = {
       '<label class="f small" style="margin-top:6px">URL PMTiles (HTTPS, mendukung HTTP Range &amp; CORS)<input class="input small mono" id="pmt-url" placeholder="https://…/ortho.pmtiles" value="' + esc(def) + '"></label>' +
       '<div class="row wrap" style="margin-top:6px"><button class="btn sm primary" id="pmt-online">Muat online</button><button class="btn sm" id="pmt-dl"' + (PMT.allowedOffline() ? '' : ' disabled title="Butuh lisensi Pro"') + '>Unduh untuk offline</button>' +
       '<label class="btn sm"' + (PMT.allowedOffline() ? '' : ' style="opacity:.5;pointer-events:none"') + '>Buka file lokal<input type="file" accept=".pmtiles" id="pmt-file" hidden></label></div>' +
-      '<div class="progress hidden" id="pmt-prog" style="margin-top:8px"><div></div></div><div class="small muted" id="pmt-msg"></div>' +
-      '<div style="margin-top:8px">' + (list.length ? list.map(function (r) { return '<div class="lyr"><span class="grow small"><b>' + esc(r.name) + '</b><br><span class="muted">' + fmtNum(r.size / 1048576, 1) + ' MB · ' + fmtDate(r.saved_at) + '</span></span><button class="btn sm" data-use="' + esc(r.name) + '">Pakai</button><button class="btn sm danger" data-rm="' + esc(r.name) + '">Hapus</button></div>'; }).join('') : '<div class="small muted">Tidak ada arsip offline tersimpan.</div>') + '</div>' +
+      '<div id="pmt-team"></div><div class="progress hidden" id="pmt-prog" style="margin-top:8px"><div></div></div><div class="small muted" id="pmt-msg"></div>' +
+      '<div style="margin-top:8px">' + (list.length ? list.map(function (r) { return '<div class="lyr"><span class="grow small"><b>' + esc(r.name) + '</b><br><span class="muted">' + fmtNum(r.size / 1048576, 1) + ' MB · ' + fmtDate(r.saved_at) + '</span></span>' + (TeamRef.canShare() ? '<button class="btn sm" data-pshare="' + esc(r.name) + '" title="Bagikan ke semua anggota">👥</button>' : '') + '<button class="btn sm" data-use="' + esc(r.name) + '">Pakai</button><button class="btn sm danger" data-rm="' + esc(r.name) + '">Hapus</button></div>'; }).join('') : '<div class="small muted">Tidak ada arsip offline tersimpan.</div>') + '</div>' +
       (PMT.allowedOffline() ? '' : '<div class="small" style="color:var(--warn)">Penyimpanan PMTiles offline tersedia pada lisensi Pro/Enterprise.</div>');
     var msg = $('#pmt-msg', box);
     var run = async function (fn) { msg.textContent = 'Memproses…'; try { var a = await fn(); msg.textContent = a ? 'OK: ' + a.label : ''; PMT.renderBox(box); } catch (e) { msg.textContent = ''; toast(e.message, 'err', 6000); } };
@@ -2168,8 +2170,113 @@ var PMT = {
       run(async function () { var rec = await PMT.download(u, function (g, t) { $('div', pr).style.width = t ? (g / t * 100).toFixed(1) + '%' : '50%'; msg.textContent = fmtNum(g / 1048576, 1) + (t ? ' / ' + fmtNum(t / 1048576, 1) : '') + ' MB'; }); return PMT.attach(rec, { label: rec.name + ' (offline)' }); });
     };
     $('#pmt-file', box).onchange = function (e) { var f = e.target.files[0]; if (f) run(async function () { var rec = await PMT.importFile(f); return PMT.attach(rec, { label: rec.name + ' (offline)' }); }); };
+    TeamRef.renderPmt($('#pmt-team', box), box);
+    $$('[data-pshare]', box).forEach(function (b) { b.onclick = async function () { var rec = await IDB.get('pmtiles', b.getAttribute('data-pshare')); if (!rec) return;
+      if (!(await confirmBox('Bagikan PMTiles ke tim', rec.url ? 'Bagikan alamat (URL) arsip ini ke semua anggota? Tidak ada file yang diunggah.' : 'Unggah "' + rec.name + '" (' + TeamRef.mb(rec.size) + ') ke Supabase agar semua anggota bisa memakainya? Paket gratis: maks. 50 MB per file.', 'Bagikan'))) return;
+      run(async function () { var r = await TeamRef.sharePmt(rec.url ? { url: rec.url, label: rec.name.replace(/\.pmtiles$/i, ''), size: rec.size } : { name: rec.name, blob: rec.blob }); toast('PMTiles "' + r.name + '" dibagikan ke tim.', 'ok'); });
+    }; });
     $$('[data-use]', box).forEach(function (b) { b.onclick = function () { run(async function () { var r = await IDB.get('pmtiles', b.getAttribute('data-use')); return PMT.attach({ name: r.name, blob: r.blob }, { label: r.name + ' (offline)' }); }); }; });
     $$('[data-rm]', box).forEach(function (b) { b.onclick = async function () { var n = b.getAttribute('data-rm'); if (!(await confirmBox('Hapus arsip offline', 'Hapus "' + n + '" dari perangkat?', 'Hapus', true))) return; if (PMT.active && PMT.active.src.name === n) { PMT.detach(); LS.set('umg_pmt_active', null); } await IDB.del('pmtiles', n); PMT.renderBox(box); }; });
+  }
+};
+
+// ======================================================= LAYER REFERENSI TIM (Supabase Storage)
+var TeamRef = {
+  list: [], loaded: false, busy: false, AUTO_MB: 10,
+  on: function () { return CONFIG.MODE === 'supabase'; },
+  canShare: function () { return TeamRef.on() && can('layer.write') && !S.license.read_only; },
+  hkey: function () { return 'umg_ref_hidden_' + (S.user ? S.user.id : ''); },
+  hidden: function () { try { var a = JSON.parse(LS.get(TeamRef.hkey()) || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } },
+  setHidden: function (id, on) { var a = TeamRef.hidden().filter(function (x) { return x !== id; }); if (on) a.push(id); LS.set(TeamRef.hkey(), a.length ? JSON.stringify(a) : null); },
+  local: function (refId) { return Overlays.list.find(function (o) { return o.team_id === refId; }); },
+  mb: function (n) { return fmtNum((n || 0) / 1048576, 1) + ' MB'; },
+  /** Ambil daftar dari server; pasang otomatis layer kecil (≤10 MB); lepas yang sudah dihapus admin. */
+  sync: async function () {
+    if (!TeamRef.on() || !S.user || !S.online || TeamRef.busy) return;
+    TeamRef.busy = true;
+    try {
+      try { TeamRef.list = (await Api.call('refs.list')) || []; TeamRef.loaded = true; } catch (e) { return; }
+      if (!Overlays.list.length) await Overlays.load();
+      var ids = {}; TeamRef.list.forEach(function (r) { ids[r.id] = r; });
+      for (var o of Overlays.list.slice()) if (o.team_id && !ids[o.team_id]) await Overlays.remove(o);
+      var hid = TeamRef.hidden();
+      for (var r of TeamRef.list) {
+        if (r.kind === 'pmtiles' || hid.indexOf(r.id) >= 0) continue;
+        var loc = TeamRef.local(r.id);
+        if (loc && loc.team_updated === r.updated_at) continue;
+        if (!loc && r.size > TeamRef.AUTO_MB * 1048576) continue;
+        try { await TeamRef.install(r, { quiet: true }); } catch (e) { console.warn('ref', r.name, e); }
+      }
+    } finally { TeamRef.busy = false; }
+  },
+  /** Unduh & pasang layer tim ke peta (tersimpan offline di perangkat). */
+  install: async function (r, opts) {
+    opts = opts || {};
+    var o = Object.assign({}, r.meta || {}, { id: 'team-' + r.id, team_id: r.id, team_updated: r.updated_at, name: r.name, kind: r.kind });
+    if (r.kind === 'vector') { var d = await Api.call('refs.download', { path: r.file_path }); o.geojson = JSON.parse(await d.blob.text()); }
+    else if (r.kind === 'raster') { var d2 = await Api.call('refs.download', { path: r.file_path }); o.image = d2.blob; }
+    var old = TeamRef.local(r.id);
+    o.visible = old ? old.visible : true; o.opacity = old ? old.opacity : (o.opacity || (o.kind === 'raster' ? 0.9 : 1)); o.order = old ? old.order : Date.now();
+    o.meta = o.meta || {}; o.fmt = o.fmt || r.kind; o.color = o.color || Overlays.PALETTE[Overlays.list.length % Overlays.PALETTE.length]; o.created_at = r.created_at;
+    if (old) await Overlays.remove(old);
+    await Overlays.save(o); Overlays.list.push(o); Overlays.addToMap(o);
+    TeamRef.setHidden(r.id, false);
+    if (!opts.quiet) Overlays.zoom(o);
+    return o;
+  },
+  /** Bagikan layer referensi lokal (SHP/KML/GeoJSON/GeoTIFF/GeoPDF/XYZ/ArcGIS) ke semua anggota. */
+  share: async function (o) {
+    var id = uuid(), meta = {}, blob = null, name = o.name;
+    ['color', 'opacity', 'corners', 'bbox', 'tiles', 'tileSize', 'minzoom', 'maxzoom', 'attribution', 'fmt', 'meta'].forEach(function (k) { if (o[k] !== undefined && o[k] !== null) meta[k] = o[k]; });
+    if (o.source) { meta.source = Object.assign({}, o.source); delete meta.source.token; }   // token ArcGIS tidak ikut dibagikan
+    if (o.kind === 'vector') { blob = new Blob([JSON.stringify(o.geojson)], { type: 'application/geo+json' }); name += '.geojson'; }
+    else if (o.kind === 'raster') { blob = o.image; name += ({ 'image/jpeg': '.jpg', 'image/webp': '.webp' }[o.image && o.image.type] || '.png'); }
+    var path = blob ? (await Api.call('refs.upload', { id: id, name: name, blob: blob })).path : null;
+    var r = await Api.call('refs.save', { id: id, name: o.name, kind: o.kind, meta: meta, file_path: path, size: blob ? blob.size : 0, project_id: '' });
+    o.team_id = r.id; o.team_updated = r.updated_at; await Overlays.save(o);
+    TeamRef.list.push(r);
+    return r;
+  },
+  /** Bagikan PMTiles: berkas di perangkat (diunggah) atau URL https (tanpa unggah). */
+  sharePmt: async function (src) {
+    var id = uuid(), r;
+    if (src.url) r = await Api.call('refs.save', { id: id, name: src.label || decodeURIComponent(src.url.split('?')[0].split('/').pop() || 'PMTiles'), kind: 'pmtiles', meta: { url: src.url }, file_path: null, size: src.size || 0, project_id: '' });
+    else { var up = await Api.call('refs.upload', { id: id, name: src.name, blob: src.blob, type: 'application/octet-stream' }); r = await Api.call('refs.save', { id: id, name: src.name.replace(/\.pmtiles$/i, ''), kind: 'pmtiles', meta: {}, file_path: up.path, size: src.blob.size, project_id: '' }); }
+    TeamRef.list.push(r); return r;
+  },
+  pmtUrl: async function (r) { return r.meta && r.meta.url ? r.meta.url : (await Api.call('refs.url', { path: r.file_path, expires: 86400 })).url; },
+  attachPmt: async function (r, opts) {
+    var a = await PMT.attach(await TeamRef.pmtUrl(r), Object.assign({ label: r.name + ' (tim, online)' }, opts || {}));
+    LS.set('umg_pmt_active', JSON.stringify({ team: r.id })); return a;
+  },
+  downloadPmt: async function (r, onProgress) {
+    var rec = await PMT.download(await TeamRef.pmtUrl(r), onProgress);
+    return PMT.attach(rec, { label: rec.name + ' (offline)' });
+  },
+  refreshPanels: function () { var ov = $('#ov-box'), pm = $('#pmt-box'); if (ov && ov.isConnected && ov.offsetParent) Overlays.renderBox(ov); if (pm && pm.isConnected && pm.offsetParent) PMT.renderBox(pm); },
+  remove: async function (r) { await Api.call('refs.delete', { id: r.id }); TeamRef.list = TeamRef.list.filter(function (x) { return x.id !== r.id; }); var o = TeamRef.local(r.id); if (o) await Overlays.remove(o); },
+  /** Kotak "Dari tim" di panel Layer referensi: layer tim yang belum terpasang di HP ini. */
+  renderOv: function (el, box) {
+    if (!el || !TeamRef.on()) return;
+    var hid = TeamRef.hidden(), rest = TeamRef.list.filter(function (r) { return r.kind !== 'pmtiles' && !TeamRef.local(r.id); });
+    el.innerHTML = (rest.length ? '<div class="small" style="margin:4px 0"><b>👥 Layer tim belum dipasang di HP ini</b></div>' + rest.map(function (r) { return '<div class="lyr"><span class="grow small"><b>' + esc(r.name) + '</b><br><span class="muted">' + esc((r.meta && r.meta.fmt) || r.kind) + (r.size ? ' · ' + TeamRef.mb(r.size) : '') + (hid.indexOf(r.id) >= 0 ? ' · disembunyikan' : '') + '</span></span><button class="btn sm primary" data-tri="' + esc(r.id) + '">Pasang</button>' + (TeamRef.canShare() ? '<button class="btn sm danger" data-trd="' + esc(r.id) + '" title="Hapus untuk semua anggota">✕</button>' : '') + '</div>'; }).join('') : '') +
+      (TeamRef.canShare() ? '<div class="small muted" style="margin:4px 0">Tombol <b>👥 Bagikan</b> pada layer di bawah = semua anggota ikut melihatnya (maks. 50 MB per file di paket gratis Supabase).</div>' : '');
+    var find = function (id) { return TeamRef.list.find(function (x) { return x.id === id; }); };
+    $$('[data-tri]', el).forEach(function (b) { b.onclick = async function () { var r = find(b.getAttribute('data-tri')); b.disabled = true; b.textContent = 'Mengunduh…'; try { await TeamRef.install(r); toast('Layer tim "' + r.name + '" dipasang.', 'ok'); } catch (e) { toast(e.network ? 'Perlu internet untuk mengunduh layer tim.' : e.message, 'err', 6000); } Overlays.renderBox(box); }; });
+    $$('[data-trd]', el).forEach(function (b) { b.onclick = async function () { var r = find(b.getAttribute('data-trd')); if (!(await confirmBox('Hapus layer tim', 'Hapus "' + r.name + '" untuk SEMUA anggota?', 'Hapus', true))) return; try { await TeamRef.remove(r); toast('Layer tim dihapus.', 'ok'); } catch (e) { toast(e.message, 'err'); } Overlays.renderBox(box); }; });
+  },
+  /** Kotak "PMTiles tim" di panel Foto udara. */
+  renderPmt: function (el, box) {
+    if (!el || !TeamRef.on()) return;
+    var list = TeamRef.list.filter(function (r) { return r.kind === 'pmtiles'; });
+    el.innerHTML = (list.length ? '<div class="small" style="margin:8px 0 4px"><b>👥 PMTiles tim</b></div>' + list.map(function (r) { return '<div class="lyr"><span class="grow small"><b>' + esc(r.name) + '</b><br><span class="muted">' + (r.meta && r.meta.url ? 'URL' : 'Supabase') + (r.size ? ' · ' + TeamRef.mb(r.size) : '') + '</span></span><button class="btn sm primary" data-tpo="' + esc(r.id) + '">Online</button><button class="btn sm" data-tpd="' + esc(r.id) + '"' + (PMT.allowedOffline() ? '' : ' disabled title="Butuh lisensi Pro"') + '>Offline</button>' + (TeamRef.canShare() ? '<button class="btn sm danger" data-tpx="' + esc(r.id) + '" title="Hapus untuk semua anggota">✕</button>' : '') + '</div>'; }).join('') : '') +
+      (TeamRef.canShare() ? '<button class="btn sm" id="pmt-share-url" style="margin-top:6px">👥 Bagikan URL di atas ke tim</button>' : '');
+    var find = function (id) { return TeamRef.list.find(function (x) { return x.id === id; }); }, msg = $('#pmt-msg', box), pr = $('#pmt-prog', box);
+    var run = async function (fn) { msg.textContent = 'Memproses…'; try { var a = await fn(); msg.textContent = a && a.label ? 'OK: ' + a.label : ''; PMT.renderBox(box); } catch (e) { msg.textContent = ''; toast(e.network ? 'Perlu internet.' : e.message, 'err', 6000); } };
+    $$('[data-tpo]', el).forEach(function (b) { b.onclick = function () { run(function () { return TeamRef.attachPmt(find(b.getAttribute('data-tpo'))); }); }; });
+    $$('[data-tpd]', el).forEach(function (b) { b.onclick = function () { pr.classList.remove('hidden'); run(function () { return TeamRef.downloadPmt(find(b.getAttribute('data-tpd')), function (g, t) { $('div', pr).style.width = t ? (g / t * 100).toFixed(1) + '%' : '50%'; msg.textContent = fmtNum(g / 1048576, 1) + (t ? ' / ' + fmtNum(t / 1048576, 1) : '') + ' MB'; }); }); }; });
+    $$('[data-tpx]', el).forEach(function (b) { b.onclick = async function () { var r = find(b.getAttribute('data-tpx')); if (!(await confirmBox('Hapus PMTiles tim', 'Hapus "' + r.name + '" untuk SEMUA anggota? (Salinan offline di HP masing-masing tidak ikut terhapus.)', 'Hapus', true))) return; run(async function () { await TeamRef.remove(r); }); }; });
+    var su = $('#pmt-share-url', el); if (su) su.onclick = function () { var u = $('#pmt-url', box).value.trim(); if (!PMT.okUrl(u)) return toast('Isi URL PMTiles (https://…) di kolom di atas dulu.', 'err'); run(async function () { var r = await TeamRef.sharePmt({ url: u }); toast('PMTiles "' + r.name + '" dibagikan ke tim.', 'ok'); }); };
   }
 };
 
@@ -3690,11 +3797,11 @@ var Overlays = {
   // ---------- UI di panel Layer ----------
   renderBox: function (box) {
     if (!box) return;
-    box.innerHTML = '<div class="row wrap"><label class="btn sm primary">+ Tambah layer<input type="file" id="ov-file" multiple hidden accept=".zip,.shp,.dbf,.prj,.cpg,.shx,.kml,.kmz,.geojson,.json,.tif,.tiff,.pdf"></label><button class="btn sm" id="ov-arc" type="button">+ ArcGIS REST</button></div><div class="small muted" id="ov-msg" style="margin:6px 0"><b>SHP · KML/KMZ · GeoJSON · GeoTIFF · GeoPDF</b>. Shapefile: pilih .zip atau sekaligus .shp+.dbf+.prj. Tersimpan offline di perangkat.</div>' +
+    box.innerHTML = '<div class="row wrap"><label class="btn sm primary">+ Tambah layer<input type="file" id="ov-file" multiple hidden accept=".zip,.shp,.dbf,.prj,.cpg,.shx,.kml,.kmz,.geojson,.json,.tif,.tiff,.pdf"></label><button class="btn sm" id="ov-arc" type="button">+ ArcGIS REST</button></div><div class="small muted" id="ov-msg" style="margin:6px 0"><b>SHP · KML/KMZ · GeoJSON · GeoTIFF · GeoPDF</b>. Shapefile: pilih .zip atau sekaligus .shp+.dbf+.prj. Tersimpan offline di perangkat.</div><div id="ov-team"></div>' +
       '<label class="row small" style="margin:0 0 6px"><input type="checkbox" id="ov-pdfw"' + (Overlays.pdfWhole() ? ' checked' : '') + '> GeoPDF: impor halaman utuh (bingkai peta + legenda, judul & tepi)</label>' +
       (Overlays.list.length ? Overlays.list.slice().reverse().map(function (o) {
-        return '<div style="border:1px solid var(--line);border-radius:10px;padding:8px;margin-top:6px"><div class="lyr" style="padding:0"><input type="checkbox" data-ovv="' + o.id + '"' + (o.visible ? ' checked' : '') + '><span class="swatch" style="background:' + (o.kind === 'raster' || o.kind === 'tiles' ? 'linear-gradient(135deg,#65a30d,#ca8a04)' : esc(o.color)) + '"></span><span class="grow small"><b>' + esc(o.name) + '</b><br><span class="muted">' + esc(o.fmt) + ' · ' + (o.kind === 'vector' ? fmtNum(o.meta.features, 0) + ' fitur · ' : '') + (o.kind === 'tiles' ? 'online · ' : '') + esc(o.meta.crs || '') + '</span></span></div>' +
-          '<div class="row" style="margin-top:6px"><input type="range" min="0.1" max="1" step="0.05" value="' + o.opacity + '" data-ovo="' + o.id + '" class="grow" aria-label="Opasitas">' + (o.kind === 'vector' ? '<input type="color" value="' + esc(o.color) + '" data-ovc="' + o.id + '" style="width:34px;height:30px;border:0;padding:0;background:none">' : '') + (o.source && o.kind === 'vector' ? '<button class="btn sm" data-ovr="' + o.id + '" title="Unduh ulang dari server">↻</button>' : '') + '<button class="btn sm" data-ovz="' + o.id + '">Zoom</button><button class="btn sm danger" data-ovd="' + o.id + '">✕</button></div></div>';
+        return '<div style="border:1px solid var(--line);border-radius:10px;padding:8px;margin-top:6px"><div class="lyr" style="padding:0"><input type="checkbox" data-ovv="' + o.id + '"' + (o.visible ? ' checked' : '') + '><span class="swatch" style="background:' + (o.kind === 'raster' || o.kind === 'tiles' ? 'linear-gradient(135deg,#65a30d,#ca8a04)' : esc(o.color)) + '"></span><span class="grow small"><b>' + esc(o.name) + '</b>' + (o.team_id ? ' <span class="badge" title="Layer tim — terlihat oleh semua anggota">👥 Tim</span>' : '') + '<br><span class="muted">' + esc(o.fmt) + ' · ' + (o.kind === 'vector' ? fmtNum(o.meta.features, 0) + ' fitur · ' : '') + (o.kind === 'tiles' ? 'online · ' : '') + esc(o.meta.crs || '') + '</span></span></div>' +
+          '<div class="row" style="margin-top:6px"><input type="range" min="0.1" max="1" step="0.05" value="' + o.opacity + '" data-ovo="' + o.id + '" class="grow" aria-label="Opasitas">' + (o.kind === 'vector' ? '<input type="color" value="' + esc(o.color) + '" data-ovc="' + o.id + '" style="width:34px;height:30px;border:0;padding:0;background:none">' : '') + (o.source && o.kind === 'vector' ? '<button class="btn sm" data-ovr="' + o.id + '" title="Unduh ulang dari server">↻</button>' : '') + (TeamRef.canShare() && !o.team_id ? '<button class="btn sm" data-ovs="' + o.id + '" title="Bagikan ke semua anggota">👥 Bagikan</button>' : '') + '<button class="btn sm" data-ovz="' + o.id + '">Zoom</button><button class="btn sm danger" data-ovd="' + o.id + '">✕</button></div></div>';
       }).join('') : '');
     var msg = $('#ov-msg', box), find = function (id) { return Overlays.list.find(function (o) { return o.id === id; }); };
     $('#ov-pdfw', box).onchange = function (e) { LS.set('umg_pdf_whole', e.target.checked ? '1' : '0'); };
@@ -3710,7 +3817,24 @@ var Overlays = {
     $$('[data-ovo]', box).forEach(function (c) { c.oninput = function () { Overlays.setOpacity(find(c.getAttribute('data-ovo')), c.value); }; });
     $$('[data-ovc]', box).forEach(function (c) { c.onchange = function () { var o = find(c.getAttribute('data-ovc')); o.color = c.value; Overlays.save(o); Overlays.addToMap(o); }; });
     $$('[data-ovz]', box).forEach(function (b) { b.onclick = function () { Overlays.zoom(find(b.getAttribute('data-ovz'))); }; });
-    $$('[data-ovd]', box).forEach(function (b) { b.onclick = async function () { var o = find(b.getAttribute('data-ovd')); if (!(await confirmBox('Hapus layer', 'Hapus "' + o.name + '" dari perangkat?', 'Hapus', true))) return; await Overlays.remove(o); Overlays.renderBox(box); }; });
+    $$('[data-ovd]', box).forEach(function (b) { b.onclick = async function () {
+      var o = find(b.getAttribute('data-ovd'));
+      if (o.team_id) {
+        var k = await choiceBox('Layer tim', '"' + o.name + '" adalah layer tim (terlihat oleh semua anggota).', [{ key: 'me', label: 'Sembunyikan di HP ini' }].concat(TeamRef.canShare() ? [{ key: 'all', label: 'Hapus untuk semua anggota', cls: 'danger' }] : []));
+        if (k === 'me') { TeamRef.setHidden(o.team_id, true); await Overlays.remove(o); }
+        else if (k === 'all') { try { await TeamRef.remove(TeamRef.list.find(function (x) { return x.id === o.team_id; }) || { id: o.team_id }); toast('Layer tim dihapus untuk semua anggota.', 'ok'); } catch (e) { return toast(e.network ? 'Perlu internet.' : e.message, 'err'); } }
+        Overlays.renderBox(box); return;
+      }
+      if (!(await confirmBox('Hapus layer', 'Hapus "' + o.name + '" dari perangkat?', 'Hapus', true))) return; await Overlays.remove(o); Overlays.renderBox(box); }; });
+    $$('[data-ovs]', box).forEach(function (b) { b.onclick = async function () {
+      var o = find(b.getAttribute('data-ovs')), sz = o.kind === 'raster' && o.image ? o.image.size : 0;
+      if (!(await confirmBox('Bagikan ke tim', 'Bagikan "' + o.name + '"' + (sz ? ' (' + TeamRef.mb(sz) + ')' : '') + ' ke SEMUA anggota? File disimpan di Supabase dan otomatis muncul di HP anggota.', 'Bagikan'))) return;
+      b.disabled = true; b.textContent = 'Mengunggah…';
+      try { await TeamRef.share(o); toast('"' + o.name + '" dibagikan ke tim.', 'ok'); } catch (e) { toast(e.network ? 'Perlu internet untuk membagikan layer.' : e.message, 'err', 7000); }
+      Overlays.renderBox(box);
+    }; });
+    TeamRef.renderOv($('#ov-team', box), box);
+    if (TeamRef.on() && !TeamRef.loaded && S.online) TeamRef.sync().then(TeamRef.refreshPanels);
   }
 };
 

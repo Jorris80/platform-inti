@@ -12,7 +12,7 @@
  */
 'use strict';
 var SupaApi = (function () {
-  var STAGE = '2c'; var BUILD = '2c-kunci1';
+  var STAGE = '2c'; var BUILD = '2c-refs1';
   var NEXT = {};   // semua aksi sudah dipindah
   var TIMEOUT = 45000;
   var sb = null;
@@ -267,6 +267,46 @@ var SupaApi = (function () {
   H['layers.save'] = async function (p) { await needSession(); return rpc('umg2_layer_save', { p_org: (await needOrg()), p: p }); };
   H['layers.lock'] = async function (p) { await needSession(); return rpc('umg2_layer_lock', { p_org: (await needOrg()), p_id: String(p.id || ''), p_locked: !!p.locked }); };
   H['layers.delete'] = async function (p) { await needSession(); return rpc('umg2_layer_delete', { p_org: (await needOrg()), p_id: String(p.id || '') }); };
+
+  // ---------------------------------------------------------------- Layer referensi TIM (GeoTIFF/GeoPDF/SHP/KML/PMTiles)
+  function refPath(org, id, name) { var nm = String(name || 'file').replace(/[^A-Za-z0-9._-]+/g, '_').replace(/^_+/, '').slice(-80) || 'file'; return org + '/umg/refs/' + id + '/' + nm; }
+  function longOp(p, ms) { return Promise.race([p, new Promise(function (_, rej) { setTimeout(function () { rej(netErr('Unggah/unduh terlalu lama — periksa sinyal lalu coba lagi.')); }, ms); })]); }
+  H['refs.list'] = async function () { await needSession(); return rpc('umg2_refs_list', { p_org: (await needOrg()) }); };
+  H['refs.save'] = async function (p) { await needSession(); return rpc('umg2_ref_save', { p_org: (await needOrg()), p: p }); };
+  H['refs.delete'] = async function (p) {
+    await needSession();
+    var r = await rpc('umg2_ref_delete', { p_org: (await needOrg()), p_id: String(p.id || '') });
+    if (r && r.file_path) client().storage.from('files').remove([r.file_path]).catch(function () { /* sisa file dibersihkan admin */ });
+    return r;
+  };
+  /** Unggah file referensi (Blob) → { path }. Batas ukuran mengikuti paket Supabase (gratis: 50 MB/file). */
+  H['refs.upload'] = async function (p) {
+    await needSession();
+    if (!p.blob || !p.id || !/^[A-Za-z0-9_-]{1,64}$/.test(p.id)) throw appErr('VALIDATION', 'File tidak valid.');
+    var path = refPath(await needOrg(), p.id, p.name);
+    var r = await longOp(client().storage.from('files').upload(path, p.blob, { upsert: true, contentType: p.type || p.blob.type || 'application/octet-stream', cacheControl: '31536000' }), 1800000);
+    if (r.error) {
+      var er = r.error, msg = String(er.message || '');
+      if (isNet(er)) throw er;
+      if (String(er.statusCode) === '413' || /exceed|too large|maximum allowed size|payload/i.test(msg)) throw appErr('PAYLOAD_TOO_LARGE', 'File terlalu besar untuk penyimpanan Supabase (paket gratis: maks. 50 MB per file).');
+      if (/row-level|unauthori|403/i.test(msg) || String(er.statusCode) === '403') throw appErr('FORBIDDEN', 'Hanya admin/supervisor yang dapat membagikan layer ke tim.');
+      throw appErr('STORAGE', 'Gagal mengunggah: ' + msg);
+    }
+    return { path: path };
+  };
+  /** URL bertanda tangan (default 1 hari) — untuk PMTiles online (mendukung HTTP Range). */
+  H['refs.url'] = async function (p) {
+    await needSession();
+    var r = await withTimeout(client().storage.from('files').createSignedUrl(String(p.path || ''), Number(p.expires) || 86400));
+    if (r.error) { if (isNet(r.error)) throw r.error; throw appErr('NOT_FOUND', 'File layer referensi tidak ditemukan.'); }
+    return { url: r.data.signedUrl };
+  };
+  H['refs.download'] = async function (p) {
+    await needSession();
+    var r = await longOp(client().storage.from('files').download(String(p.path || '')), 1800000);
+    if (r.error) { if (isNet(r.error)) throw r.error; throw appErr('NOT_FOUND', 'File layer referensi tidak ditemukan.'); }
+    return { blob: r.data };
+  };
 
   // ---------------------------------------------------------------- TAHAP 2c: pengaturan & akun
   var MAX_LOGO_CHARS = 400000, MAX_AVATAR_CHARS = 250000;   // sama dengan APP.* di GAS
