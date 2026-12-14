@@ -1,0 +1,28 @@
+# Pasang / perbarui Edge Function "sadaya" (Sadaya versi Supabase) ke Supabase.
+# Jalan otomatis bila berkas supabase/functions/sadaya berubah, atau manual: tab Actions → Deploy Edge Function sadaya → Run workflow.
+#
+# Syarat (sekali saja, SAMA dengan Retail POS — bila sudah ada, tidak perlu dibuat lagi):
+#   Repo → Settings → Secrets and variables → Actions → New repository secret:
+#   SUPABASE_ACCESS_TOKEN  : token pribadi dari https://supabase.com/dashboard/account/tokens
+#   SUPABASE_PROJECT_REF   : kode proyek (bagian xxxx dari https://xxxx.supabase.co)
+name: Deploy Edge Function sadaya
+
+on:
+  push:
+    branches: [main]
+    paths: ['supabase/functions/sadaya/**', '.github/workflows/deploy-sadaya-edge.yml']
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+      - name: Deploy sadaya (Verify JWT = OFF)
+        run: supabase functions deploy sadaya --no-verify-jwt --use-api --yes --project-ref "$SUPABASE_PROJECT_REF"
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
