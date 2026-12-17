@@ -280,9 +280,9 @@ table.t td.num,table.t th.num{width:1%;text-align:right;color:var(--muted)}
 <div id="toasts"></div>
 <noscript>Aplikasi ini membutuhkan JavaScript.</noscript>
 
-<script src="config.js?v=8-1"></script>
-<script src="supabase.js?v=8-1"></script>
-<script src="supa-api.js?v=8-1"></script>
+<script src="config.js?v=10-1"></script>
+<script src="supabase.js?v=10-1"></script>
+<script src="supa-api.js?v=10-1"></script>
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js" crossorigin="anonymous"></script>
 <script src="https://unpkg.com/pmtiles@3.2.1/dist/pmtiles.js" crossorigin="anonymous"></script>
 <script>
@@ -1032,7 +1032,7 @@ var LEGAL_EN = {
  * Mode: 'gas' (HtmlService/google.script.run), 'remote' (PWA GitHub Pages -> fetch Web App), 'demo' (backend emulasi di browser).
  */
 'use strict';
-var APP_VERSION = '1.15.0', APP_BUILD = '2026-12-13';
+var APP_VERSION = '1.17.0', APP_BUILD = '2026-12-18';
 /** Keterangan sumber posisi fitur: GPS titik, rekam jejak GPS, campuran, atau digitasi manual. */
 function posSource(f, short) {
   var g = f.gps || {}, n = g.samples || 0, acc = g.accuracy ? '±' + fmtNum(g.accuracy, 1) + ' m' : '';
@@ -1410,7 +1410,7 @@ var App = {
     Sync.schedule(800);
   },
   applyBoot: function (b) {
-    clearTimeout(App._refT); App._refT = setTimeout(function () { TeamRef.sync().then(TeamRef.refreshPanels); }, 2000);
+    clearTimeout(App._refT); App._refT = setTimeout(function () { TeamRef.sync().then(TeamRef.refreshPanels); StorageUse.check(); }, 2000);
     S.user = b.user; S.org = b.org; S.perms = b.perms || []; S.settings = b.settings || {}; S.license = b.license || {};
     S.projects = b.projects || []; S.layers = b.layers || []; S.users = b.users || []; S.serverApp = b.app || {};
     if (!S.projects.find(function (p) { return p.id === S.projectId; })) S.projectId = (S.projects.find(function (p) { return p.status !== 'archived'; }) || S.projects[0] || {}).id || '';
@@ -1763,6 +1763,7 @@ var MapView = {
     Sym.attach(m);
     m.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'bottom-right');
     m.addControl(new maplibregl.ScaleControl({ unit: 'metric' }), 'bottom-right');
+    [300, 1200, 3000].forEach(function (t) { setTimeout(function () { try { if (!MapView.ready) { m.resize(); m.triggerRepaint(); } } catch (e) { } }, t); });
     m.on('load', function () { MapView.ready = true; MapView.addLayers(); Overlays.restoreAll(); MapView.refreshData(); PMT.restore(); setTimeout(Draw.restore, 300); });
     m.on('moveend', debounce(function () { LS.set('umg_view', JSON.stringify({ center: m.getCenter().toArray(), zoom: m.getZoom() })); }, 500));
     m.on('click', MapView.onClick);
@@ -2177,6 +2178,41 @@ var PMT = {
     }; });
     $$('[data-use]', box).forEach(function (b) { b.onclick = function () { run(async function () { var r = await IDB.get('pmtiles', b.getAttribute('data-use')); return PMT.attach({ name: r.name, blob: r.blob }, { label: r.name + ' (offline)' }); }); }; });
     $$('[data-rm]', box).forEach(function (b) { b.onclick = async function () { var n = b.getAttribute('data-rm'); if (!(await confirmBox('Hapus arsip offline', 'Hapus "' + n + '" dari perangkat?', 'Hapus', true))) return; if (PMT.active && PMT.active.src.name === n) { PMT.detach(); LS.set('umg_pmt_active', null); } await IDB.del('pmtiles', n); PMT.renderBox(box); }; });
+  }
+};
+
+// ======================================================= HAPUS MASSAL (server, admin/supervisor)
+var LayerBulk = {
+  on: function () { return CONFIG.MODE === 'supabase' && can('layer.write') && !S.license.read_only; },
+  /** Hapus semua fitur sebuah layer (atau daftar ids) langsung di server, lalu rapikan salinan di perangkat ini. */
+  empty: async function (l, ids) {
+    var r = await Api.call('features.bulk_delete', { layer_id: l.id, ids: ids || null });
+    var gone = []; S.features.forEach(function (f, id) { if (f.layer_id === l.id && !f._pending && (!ids || ids.indexOf(id) >= 0)) gone.push(id); });
+    gone.forEach(function (id) { S.features.delete(id); Select.ids.delete(id); });
+    Sync.persistFeatures(); MapView.refreshData();
+    return r && r.deleted || 0;
+  }
+};
+
+// ======================================================= KUOTA PENYIMPANAN ORGANISASI
+var StorageUse = {
+  mb: function (b) { b = Number(b) || 0; return b >= 1073741824 ? fmtNum(b / 1073741824, 2) + ' GB' : fmtNum(b / 1048576, b < 10485760 ? 1 : 0) + ' MB'; },
+  /** Isi baris "Penyimpanan" di Admin → Lisensi. */
+  fill: async function () {
+    var el = $('#lc-storage'); if (!el) return;
+    if (CONFIG.MODE !== 'supabase') { el.textContent = '-'; return; }
+    var u; try { u = await Api.call('storage.usage'); } catch (e) { el.textContent = e.network ? 'Perlu internet untuk menghitung.' : '-'; return; }
+    var pct = u.quota ? Math.min(100, u.used / u.quota * 100) : 100, col = pct >= 100 ? '#dc2626' : pct >= 80 ? '#d97706' : 'var(--accent)';
+    el.innerHTML = '<b>' + StorageUse.mb(u.used) + '</b> dari ' + StorageUse.mb(u.quota) + ' (' + fmtNum(pct, 0) + '%)' + (u.custom ? ' · kuota khusus' : '') +
+      '<div class="progress" style="margin:4px 0"><div style="width:' + pct.toFixed(1) + '%;background:' + col + '"></div></div>' +
+      '<span class="muted">Foto ' + StorageUse.mb(u.photos) + ' · Layer tim ' + StorageUse.mb(u.refs) + ' · Lainnya ' + StorageUse.mb(u.other) + '</span>' +
+      (pct >= 100 ? '<div style="color:#dc2626">Penuh — foto/file baru ditahan di HP sampai ada ruang. Hapus file yang tidak dipakai atau minta penyedia menambah kuota.</div>' : pct >= 80 ? '<div style="color:#d97706">Hampir penuh.</div>' : '');
+  },
+  /** Admin/supervisor: peringatan maksimal sekali sehari bila pemakaian ≥ 90%. */
+  check: async function () {
+    if (CONFIG.MODE !== 'supabase' || !S.user || !S.online || !can('layer.write')) return;
+    var k = 'umg_quota_warn_' + S.user.id, today = new Date().toISOString().slice(0, 10); if (LS.get(k) === today) return;
+    try { var u = await Api.call('storage.usage'); if (u.quota && u.used / u.quota >= 0.9) { LS.set(k, today); toast('Penyimpanan organisasi ' + (u.full ? 'PENUH' : 'hampir penuh') + ': ' + StorageUse.mb(u.used) + ' dari ' + StorageUse.mb(u.quota) + '. Lihat Administrasi → Lisensi.', 'err', 9000); } } catch (e) { }
   }
 };
 
@@ -2766,7 +2802,7 @@ var Sync = {
     if (Sync.running || !S.user || !S.token) return;
     if (CONFIG.MODE !== 'demo' && !navigator.onLine) { Sync.updateBadge(); return; }
     Sync.running = true; Sync.updateBadge();
-    var progressed = false;
+    var progressed = false, stalled = false;
     try {
       for (var guard = 0; guard < 200; guard++) {
         var ops = (await Sync.pendingOps()).filter(function (o) { return o.state === 'pending'; });
@@ -2783,8 +2819,9 @@ var Sync = {
         var res = await Api.call('sync.push', { ops: send }, { timeout: 90000 });
         for (var j = 0; j < res.results.length; j++) await Sync.handle(batch.find(function (b) { return b.op_id === res.results[j].op_id; }), res.results[j]);
         progressed = true;
+        if (res.results.some(function (r) { return r.status === 'error' && !r.permanent; })) { stalled = true; break; }
       }
-      Sync.backoff = 2000; Sync.lastError = '';
+      if (stalled) { Sync.backoff = Math.min(Sync.backoff * 2, 300000); Sync.schedule(Sync.backoff); } else { Sync.backoff = 2000; Sync.lastError = ''; }
       if (progressed) { Sync.lastSync = new Date().toISOString(); LS.set('umg_last_sync', Sync.lastSync); }
     } catch (e) {
       Sync.lastError = e.message;
@@ -2807,7 +2844,7 @@ var Sync = {
       op.state = 'failed'; op.error = r.message; op.code = r.code; await IDB.put('ops', op);
       toast('Sinkron gagal: ' + r.message, 'err', 6000);
       if (r.code === 'LAYER_LOCKED' && !Sync._lockRefresh) { Sync._lockRefresh = true; setTimeout(function () { Sync._lockRefresh = false; App.refreshBoot(); }, 500); }
-    } else { op.error = r.message; await IDB.put('ops', op); }
+    } else { op.error = r.message; await IDB.put('ops', op); if (r.code === 'QUOTA_FULL' && !Sync._quotaWarned) { Sync._quotaWarned = true; toast(r.message, 'err', 9000); } }
   },
   resolve: async function (opId, choice) {
     var op = await IDB.get('ops', opId); if (!op) return;
@@ -3209,7 +3246,22 @@ var Tabs = {
     $('#lf-fields', body).addEventListener('change', function () { setTimeout(function () { drawSym(); var cur = Labels.collect($('#lf-lbl', body)); $('#lf-lbl', body).innerHTML = Labels.formHtml(cur, fields); }, 0); });
     $('#lf-lbl', body).innerHTML = Labels.formHtml(l.style && l.style.label, fields);
     drawSym();
-    modal({ title: l.id ? 'Edit layer' : 'Layer baru', body: body, wide: true, buttons: [{ label: 'Batal' }].concat(l.id ? [{ label: 'Hapus', cls: 'danger', onClick: async function () { if (!(await confirmBox('Hapus layer', 'Layer hanya dapat dihapus jika kosong.', 'Hapus', true))) return false; await Api.call('layers.delete', { id: l.id }); App.applyLayer(l, true); toast('Layer dihapus.', 'ok'); } }] : []).concat([{ label: 'Simpan', cls: 'primary', onClick: async function () {
+    modal({ title: l.id ? 'Edit layer' : 'Layer baru', body: body, wide: true, buttons: [{ label: 'Batal' }].concat(l.id ? [{ label: 'Hapus', cls: 'danger', onClick: async function () {
+      if (!(await confirmBox('Hapus layer', 'Hapus layer "' + l.name + '"?', 'Hapus', true))) return false;
+      try { await Api.call('layers.delete', { id: l.id }); }
+      catch (e) {
+        var m = /masih berisi (\d+) fitur/.exec(e.message || '');
+        if (!m || !LayerBulk.on()) throw e;
+        if (!(await confirmBox('Layer masih berisi data', 'Layer "' + l.name + '" berisi ' + m[1] + ' fitur. Hapus layer BESERTA semua fiturnya untuk semua anggota? Tindakan ini tercatat di Audit log.', 'Hapus layer + ' + m[1] + ' fitur', true))) return false;
+        await LayerBulk.empty(l);
+        await Api.call('layers.delete', { id: l.id });
+      }
+      App.applyLayer(l, true); toast('Layer dihapus.', 'ok');
+    } }].concat(LayerBulk.on() ? [{ label: 'Kosongkan', cls: 'danger', onClick: async function () {
+      var n = 0; S.features.forEach(function (f) { if (f.layer_id === l.id && !f.deleted) n++; });
+      if (!(await confirmBox('Kosongkan layer', 'Hapus SEMUA fitur di layer "' + l.name + '"' + (n ? ' (' + n + ' fitur di perangkat ini)' : '') + ' untuk semua anggota? Layer dan pengaturannya tetap ada.', 'Hapus semua fitur', true))) return false;
+      var k = await LayerBulk.empty(l); toast(k + ' fitur di layer "' + l.name + '" dihapus.', 'ok', 5000); return false;
+    } }] : []) : []).concat([{ label: 'Simpan', cls: 'primary', onClick: async function () {
       fields.forEach(function (f) { if (!f.key && f.label) f.key = f.label.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').replace(/^(\d)/, 'f_$1'); });
       var saved = await Api.call('layers.save', { id: l.id, project_id: l.project_id, name: $('#lf-name', body).value, geom_type: $('#lf-geom', body).value, style: { color: $('#lf-color', body).value, symbol: st.symbol, mode: st.mode, size: st.size, by: st.by || '', classes: st.by ? st.classes.filter(function (c) { return String(c.v).trim() !== ''; }) : [], label: Labels.collect($('#lf-lbl', body)) }, schema: fields });
       App.applyLayer(saved); toast('Layer tersimpan.', 'ok');
@@ -3287,7 +3339,7 @@ var Admin = {
     try {
       var l = await Api.call('license.status');
       if (Admin.current !== 'lic') return;
-      box.innerHTML = '<div class="grid2"><div class="card"><h3>Status lisensi</h3><table class="t"><tr><th>Tier</th><td><b>' + esc(l.label) + '</b> ' + (l.valid ? '<span class="badge b-approved">Valid</span>' : '<span class="badge b-rejected">Tidak aktif</span>') + '</td></tr><tr><th>Pemegang</th><td>' + esc(l.licensee || '-') + '</td></tr><tr><th>Berlaku s/d</th><td>' + esc(l.exp || '-') + '</td></tr><tr><th>Pengguna</th><td>' + l.used_users + ' / ' + fmtNum(l.max_users, 0) + '</td></tr><tr><th>Fitur</th><td>' + fmtNum(l.used_features, 0) + ' / ' + fmtNum(l.max_features, 0) + '</td></tr><tr><th>PMTiles offline</th><td>' + (l.offline_pmtiles ? 'Ya' : 'Tidak') + '</td></tr><tr><th>Kode organisasi</th><td class="mono small">' + esc(l.script_id || '-') + '</td></tr></table>' + (l.message ? '<p class="small" style="color:var(--warn)">' + esc(l.message) + '</p>' : '') + '</div>' +
+      box.innerHTML = '<div class="grid2"><div class="card"><h3>Status lisensi</h3><table class="t"><tr><th>Tier</th><td><b>' + esc(l.label) + '</b> ' + (l.valid ? '<span class="badge b-approved">Valid</span>' : '<span class="badge b-rejected">Tidak aktif</span>') + '</td></tr><tr><th>Pemegang</th><td>' + esc(l.licensee || '-') + '</td></tr><tr><th>Berlaku s/d</th><td>' + esc(l.exp || '-') + '</td></tr><tr><th>Pengguna</th><td>' + l.used_users + ' / ' + fmtNum(l.max_users, 0) + '</td></tr><tr><th>Fitur</th><td>' + fmtNum(l.used_features, 0) + ' / ' + fmtNum(l.max_features, 0) + '</td></tr><tr><th>PMTiles offline</th><td>' + (l.offline_pmtiles ? 'Ya' : 'Tidak') + '</td></tr>' + (CONFIG.MODE === 'supabase' ? '<tr><th>Penyimpanan</th><td id="lc-storage" class="small">' + (setTimeout(StorageUse.fill, 0), 'Menghitung…') + '</td></tr>' : '') + '<tr><th>Kode organisasi</th><td class="mono small">' + esc(l.script_id || '-') + '</td></tr></table>' + (l.message ? '<p class="small" style="color:var(--warn)">' + esc(l.message) + '</p>' : '') + '</div>' +
         '<div class="card col"><h3>Aktivasi</h3><p class="small muted">Tempel kode aktivasi dari penyedia (format UMG2.…). Saat membeli / memperpanjang, kirim &quot;Kode organisasi&quot; di samping ke penyedia.</p><textarea class="input mono small" id="lc-key" rows="6" placeholder="UMG2.xxxxx.yyyyy"></textarea><button class="btn primary" id="lc-act">Aktifkan</button></div></div>';
       $('#lc-act', box).onclick = async function () { try { var s = await Api.call('license.activate', { key: $('#lc-key').value.trim() }); S.license = s; toast('Lisensi aktif: ' + s.label, 'ok'); Admin.lic(box); } catch (e) { toast(e.message, 'err', 6000); } };
     } catch (e) { box.innerHTML = '<div class="empty">' + esc(e.message) + '</div>'; }
@@ -5988,9 +6040,22 @@ var Editor = {
         } }] });
     });
   },
+  selectAllLayer: function () {
+    var l = layerById(S.layerId); if (!l) return toast('Pilih layer aktif di atas peta dulu.', 'err');
+    var ids = []; S.features.forEach(function (f, id) { if (f.layer_id === l.id && !f.deleted && !Editor.removed.has(id)) ids.push(id); });
+    if (!ids.length) return toast('Layer "' + l.name + '" tidak berisi fitur.');
+    Select.set(ids); toast(ids.length + ' fitur di layer "' + l.name + '" terpilih.', 'ok');
+  },
   deleteSelected: async function () {
     var sel = Editor.selected(); if (!sel.length) return toast('Tidak ada fitur terpilih.', 'err');
     if (sel.some(function (f) { return !Editor.canEdit(f) && !f._added; })) return toast('Sebagian fitur terpilih tidak dapat Anda hapus.', 'err');
+    var srv = sel.filter(function (f) { return !f._added && !f._pending && !Editor.work[f.id]; }), byL = {};
+    if (srv.length === sel.length && sel.length > 50 && LayerBulk.on() && S.online) {
+      if (!(await confirmBox('Hapus fitur', 'Hapus ' + sel.length + ' fitur terpilih langsung di server (untuk semua anggota)? Tidak bisa di-undo.', 'Hapus ' + sel.length + ' fitur', true))) return;
+      srv.forEach(function (f) { (byL[f.layer_id] = byL[f.layer_id] || []).push(f.id); });
+      var tot = 0; try { for (var lid in byL) tot += await LayerBulk.empty(layerById(lid) || { id: lid }, byL[lid]); } catch (e) { return toast(e.network ? 'Perlu internet.' : e.message, 'err', 6000); }
+      Select.set([]); toast(tot + ' fitur dihapus.', 'ok', 4000); return;
+    }
     if (!(await confirmBox('Hapus fitur', 'Hapus ' + sel.length + ' fitur terpilih? Dihapus saat perubahan disimpan.', 'Hapus', true))) return;
     Editor.snapshot(); sel.forEach(Editor.remove); MapView.refreshData(); Editor.updatePanel();
   },
@@ -6042,13 +6107,13 @@ var Editor = {
       (Editor.sketch ? '<button type="button" class="btn sm primary" id="ed-sk-done">Selesai sketsa</button><button type="button" class="btn sm" id="ed-sk-xy">X,Y…</button>' : '') +
       (Editor.pieces ? '<button type="button" class="btn sm primary" id="ed-pc-ok">Terapkan potongan</button><button type="button" class="btn sm" id="ed-pc-x">Batal potong</button>' : '') +
       (Editor.tool === 'vertex' && Editor.vtx ? '<button type="button" class="btn sm danger" id="ed-vdel">Hapus vertex</button><button type="button" class="btn sm" id="ed-vxy">X,Y…</button>' : '') +
-      '<button type="button" class="btn sm" id="ed-undo">↶ Undo</button><button type="button" class="btn sm ghost" id="ed-del"' + (sel.length ? '' : ' disabled') + '>Hapus fitur</button><button type="button" class="btn sm ghost" id="ed-unsel"' + (sel.length ? '' : ' disabled') + '>Kosongkan pilihan</button>' +
+      '<button type="button" class="btn sm" id="ed-undo">↶ Undo</button><button type="button" class="btn sm ghost" id="ed-del"' + (sel.length ? '' : ' disabled') + '>Hapus fitur</button><button type="button" class="btn sm ghost" id="ed-unsel"' + (sel.length ? '' : ' disabled') + '>Kosongkan pilihan</button><button type="button" class="btn sm ghost" id="ed-selall" title="Pilih semua fitur di layer aktif (pemilih layer di atas peta)">Pilih semua di layer</button>' +
       '<span class="grow"></span><button type="button" class="btn sm" id="ed-stop">Akhiri</button><button type="button" class="btn sm primary" id="ed-save"' + (nChg ? '' : ' disabled') + '>Simpan perubahan</button></div>';
     p.onclick = function (e) {
       var b = e.target.closest('button'); if (!b || b.disabled) return;
       var et = b.getAttribute('data-et'); if (et) return Editor.setTool(et);
       var es = b.getAttribute('data-es'); if (es) { Editor.eraseSrc = es; try { localStorage.setItem('umg_erase_src', es); } catch (er) { /* abaikan */ } return Editor.setTool(Editor.tool); }
-      ({ 'ed-sk-done': Editor.finishSketch, 'ed-sk-xy': Editor.xyDialog, 'ed-vxy': Editor.xyDialog, 'ed-mvxy': function () { Editor.moveBy(Number($('#mv-dx').value), Number($('#mv-dy').value)); }, 'ed-pc-ok': Editor.applyPieces, 'ed-pc-x': function () { Editor.pieces = null; Editor.tool = 'select'; Editor.renderSketch(); Editor.updatePanel(); }, 'ed-vdel': Editor.deleteVertex, 'ed-undo': Editor.undo, 'ed-del': Editor.deleteSelected, 'ed-unsel': function () { Select.set([]); }, 'ed-stop': function () { Editor.stop(); }, 'ed-save': Editor.save }[b.id] || function () { })();
+      ({ 'ed-sk-done': Editor.finishSketch, 'ed-sk-xy': Editor.xyDialog, 'ed-vxy': Editor.xyDialog, 'ed-mvxy': function () { Editor.moveBy(Number($('#mv-dx').value), Number($('#mv-dy').value)); }, 'ed-pc-ok': Editor.applyPieces, 'ed-pc-x': function () { Editor.pieces = null; Editor.tool = 'select'; Editor.renderSketch(); Editor.updatePanel(); }, 'ed-vdel': Editor.deleteVertex, 'ed-undo': Editor.undo, 'ed-del': Editor.deleteSelected, 'ed-unsel': function () { Select.set([]); }, 'ed-selall': Editor.selectAllLayer, 'ed-stop': function () { Editor.stop(); }, 'ed-save': Editor.save }[b.id] || function () { })();
     };
     if (Editor.sketch) Cons.wire(p, function () { return Editor.sketch || []; }, function (pt) { Editor.sketch.push(pt); Editor.renderSketch(); Editor.updatePanel(); }, Editor.updatePanel);
     p.onchange = function (e) {

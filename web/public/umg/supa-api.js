@@ -12,7 +12,7 @@
  */
 'use strict';
 var SupaApi = (function () {
-  var STAGE = '2c'; var BUILD = '2c-refs1';
+  var STAGE = '2c'; var BUILD = '2c-hapus1';
   var NEXT = {};   // semua aksi sudah dipindah
   var TIMEOUT = 45000;
   var sb = null;
@@ -223,7 +223,7 @@ var SupaApi = (function () {
       if (r.error) {
         var st = Number(r.error.statusCode || r.error.status || 0);
         if (isNet(r.error) || st >= 500 || st === 429) throw netErr('Unggah foto tertunda (jaringan/server). Akan dicoba lagi.');
-        if (st === 403 || /row-level security|Unauthorized|permission/i.test(r.error.message || '')) throw appErr('FORBIDDEN', 'Tidak diizinkan mengunggah foto (cek role UMG / lisensi).');
+        if (st === 403 || /row-level security|Unauthorized|permission/i.test(r.error.message || '')) throw (await quotaErr()) || appErr('FORBIDDEN', 'Tidak diizinkan mengunggah foto (cek role UMG / lisensi).');
         if (st === 413 || /too large|exceeded/i.test(r.error.message || '')) throw appErr('FILE_TOO_LARGE', 'Foto terlalu besar untuk penyimpanan.');
         throw appErr('UPLOAD_FAILED', 'Unggah foto gagal: ' + String(r.error.message || r.error).substr(0, 120));
       }
@@ -241,7 +241,7 @@ var SupaApi = (function () {
       try { send.push(await preparePhotos(org, ops[i])); }
       catch (e) {
         if (e.network || isNet(e)) throw (e.network ? e : netErr('Unggah foto tertunda (jaringan).'));
-        early[ops[i].op_id] = { op_id: ops[i].op_id, status: 'error', code: e.appCode || 'BAD_FILE', message: e.message, permanent: true };
+        early[ops[i].op_id] = { op_id: ops[i].op_id, status: 'error', code: e.appCode || 'BAD_FILE', message: e.message, permanent: e.appCode !== 'QUOTA_FULL' };   // kuota penuh: tetap antre, dicoba lagi otomatis
       }
     }
     var res = send.length ? await rpc('umg2_sync_push', { p_org: org, p_ops: send }) : { results: [] };
@@ -265,8 +265,18 @@ var SupaApi = (function () {
   H['projects.save'] = async function (p) { await needSession(); return rpc('umg2_project_save', { p_org: (await needOrg()), p: p }); };
   H['projects.delete'] = async function (p) { await needSession(); return rpc('umg2_project_delete', { p_org: (await needOrg()), p_id: String(p.id || '') }); };
   H['layers.save'] = async function (p) { await needSession(); return rpc('umg2_layer_save', { p_org: (await needOrg()), p: p }); };
+  H['features.bulk_delete'] = async function (p) { await needSession(); return rpc('umg2_features_bulk_delete', { p_org: (await needOrg()), p_layer: String(p.layer_id || ''), p_ids: Array.isArray(p.ids) ? p.ids.map(String) : null }); };
   H['layers.lock'] = async function (p) { await needSession(); return rpc('umg2_layer_lock', { p_org: (await needOrg()), p_id: String(p.id || ''), p_locked: !!p.locked }); };
   H['layers.delete'] = async function (p) { await needSession(); return rpc('umg2_layer_delete', { p_org: (await needOrg()), p_id: String(p.id || '') }); };
+
+  // ---------------------------------------------------------------- Kuota penyimpanan organisasi
+  H['storage.usage'] = async function () { await needSession(); return rpc('umg2_storage_usage', { p_org: (await needOrg()) }); };
+  function mbText(b) { b = Number(b) || 0; return b >= 1073741824 ? (b / 1073741824).toFixed(2).replace('.', ',') + ' GB' : Math.round(b / 1048576) + ' MB'; }
+  /** Unggahan ditolak (403)? Cek apakah karena kuota organisasi penuh → pesan yang jelas. */
+  async function quotaErr() {
+    try { var u = await rpc('umg2_storage_usage', { p_org: orgId() }); if (u && u.full) return appErr('QUOTA_FULL', 'Kuota penyimpanan organisasi penuh (' + mbText(u.used) + ' dari ' + mbText(u.quota) + '). Data tetap tersimpan di HP dan akan dikirim lagi setelah ada ruang — hapus file yang tidak dipakai atau minta penyedia menambah kuota.'); } catch (e) { }
+    return null;
+  }
 
   // ---------------------------------------------------------------- Layer referensi TIM (GeoTIFF/GeoPDF/SHP/KML/PMTiles)
   function refPath(org, id, name) { var nm = String(name || 'file').replace(/[^A-Za-z0-9._-]+/g, '_').replace(/^_+/, '').slice(-80) || 'file'; return org + '/umg/refs/' + id + '/' + nm; }
@@ -289,7 +299,7 @@ var SupaApi = (function () {
       var er = r.error, msg = String(er.message || '');
       if (isNet(er)) throw er;
       if (String(er.statusCode) === '413' || /exceed|too large|maximum allowed size|payload/i.test(msg)) throw appErr('PAYLOAD_TOO_LARGE', 'File terlalu besar untuk penyimpanan Supabase (paket gratis: maks. 50 MB per file).');
-      if (/row-level|unauthori|403/i.test(msg) || String(er.statusCode) === '403') throw appErr('FORBIDDEN', 'Hanya admin/supervisor yang dapat membagikan layer ke tim.');
+      if (/row-level|unauthori|403/i.test(msg) || String(er.statusCode) === '403') throw (await quotaErr()) || appErr('FORBIDDEN', 'Hanya admin/supervisor yang dapat membagikan layer ke tim.');
       throw appErr('STORAGE', 'Gagal mengunggah: ' + msg);
     }
     return { path: path };
@@ -344,7 +354,7 @@ var SupaApi = (function () {
     if (r.error) {
       var st = Number(r.error.statusCode || r.error.status || 0);
       if (isNet(r.error) || st >= 500) throw netErr('Unggah ' + label.toLowerCase() + ' gagal (jaringan). Coba lagi.');
-      if (st === 403 || /row-level security|Unauthorized|permission/i.test(r.error.message || '')) throw appErr('FORBIDDEN', 'Tidak diizinkan mengunggah ' + label.toLowerCase() + '.');
+      if (st === 403 || /row-level security|Unauthorized|permission/i.test(r.error.message || '')) throw (await quotaErr()) || appErr('FORBIDDEN', 'Tidak diizinkan mengunggah ' + label.toLowerCase() + '.');
       throw appErr('UPLOAD_FAILED', 'Unggah ' + label.toLowerCase() + ' gagal: ' + String(r.error.message || r.error).substr(0, 120));
     }
     return client().storage.from('branding').getPublicUrl(path).data.publicUrl;
