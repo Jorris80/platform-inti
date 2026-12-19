@@ -75,7 +75,8 @@ main{grid-area:main;position:relative;overflow:hidden}
 .live-pill{position:absolute;left:10px;bottom:72px;z-index:5;box-shadow:var(--shadow);background:#0e7a5f;color:#fff;border-color:#0e7a5f;cursor:pointer;max-width:calc(100% - 70px)}
 #btn-live{position:relative}#btn-live.on{background:#0e7a5f;color:#fff}.live-n{position:absolute;top:-4px;right:-4px;min-width:18px;height:18px;border-radius:9px;background:#dc2626;color:#fff;font-size:11px;line-height:18px;text-align:center;padding:0 4px}
 .live-mk{display:flex;flex-direction:column;align-items:center;pointer-events:auto;cursor:pointer}.live-mk .av{width:30px;height:30px;border-radius:50%;border:3px solid #fff;box-shadow:0 1px 6px rgba(0,0,0,.45);color:#fff;font:700 12px/24px system-ui;text-align:center}
-.live-mk .nm{margin-top:2px;background:rgba(15,23,42,.85);color:#fff;font:600 11px/1.3 system-ui;padding:1px 6px;border-radius:8px;white-space:nowrap}.live-mk.stale .av{filter:grayscale(1);opacity:.65}
+.live-mk .nm{margin-top:2px;background:rgba(15,23,42,.85);color:#fff;font:600 11px/1.3 system-ui;padding:1px 6px;border-radius:8px;white-space:nowrap}.live-mk.stale .av{filter:grayscale(1);opacity:.65}.live-mk .av.ph{width:42px;height:42px;background-size:cover;background-position:center}
+.live-big{width:96px;height:96px;border-radius:50%;margin:0 auto;color:#fff;font:700 34px/96px system-ui;text-align:center}
 .gps-chip{position:absolute;left:10px;bottom:30px;z-index:5;box-shadow:var(--shadow);max-width:calc(100% - 70px)}.gps-chip .lbl{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tab.map.drawing [data-hide-draw]{display:none}
 .dp-head{display:flex;gap:8px;align-items:flex-start}.dp-title{flex:1;min-width:0}.dp-title b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -286,9 +287,9 @@ table.t td.num,table.t th.num{width:1%;text-align:right;color:var(--muted)}
 <div id="toasts"></div>
 <noscript>Aplikasi ini membutuhkan JavaScript.</noscript>
 
-<script src="config.js?v=11-2"></script>
-<script src="supabase.js?v=11-2"></script>
-<script src="supa-api.js?v=11-2"></script>
+<script src="config.js?v=11-3"></script>
+<script src="supabase.js?v=11-3"></script>
+<script src="supa-api.js?v=11-3"></script>
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js" crossorigin="anonymous"></script>
 <script src="https://unpkg.com/pmtiles@3.2.1/dist/pmtiles.js" crossorigin="anonymous"></script>
 <script>
@@ -1038,7 +1039,7 @@ var LEGAL_EN = {
  * Mode: 'gas' (HtmlService/google.script.run), 'remote' (PWA GitHub Pages -> fetch Web App), 'demo' (backend emulasi di browser).
  */
 'use strict';
-var APP_VERSION = '1.18.1', APP_BUILD = '2026-12-19';
+var APP_VERSION = '1.18.2', APP_BUILD = '2026-12-20';
 /** Keterangan sumber posisi fitur: GPS titik, rekam jejak GPS, campuran, atau digitasi manual. */
 function posSource(f, short) {
   var g = f.gps || {}, n = g.samples || 0, acc = g.accuracy ? '±' + fmtNum(g.accuracy, 1) + ' m' : '';
@@ -2287,15 +2288,46 @@ var Live = {
       if (!mk) {
         var el = document.createElement('div'); el.className = 'live-mk';
         el.innerHTML = '<div class="av"></div><div class="nm"></div>';
-        el.onclick = function (e) { e.stopPropagation(); var d = Live.list.find(function (y) { return y.user_id === x.user_id; }); if (d) toast('📍 ' + d.name + ' · ' + Live.ago(d.updated_at) + (d.acc ? ' · ±' + fmtNum(d.acc, 0) + ' m' : '') + ' · berbagi sampai ' + new Date(d.expires_at).toLocaleTimeString(I18N.locale(), { hour: '2-digit', minute: '2-digit' }), '', 5000); };
+        el.onclick = function (e) { e.stopPropagation(); Live.info(x.user_id); };
         mk = Live.markers[x.user_id] = new maplibregl.Marker({ element: el, anchor: 'top', offset: [0, -15] }).setLngLat([x.lon, x.lat]).addTo(m);
       }
       var el2 = mk.getElement(); el2.classList.toggle('stale', stale);
-      el2.querySelector('.av').style.background = Live.color(x.user_id); el2.querySelector('.av').textContent = (x.name || '?').trim().split(/\s+/).map(function (w) { return w[0]; }).slice(0, 2).join('').toUpperCase();
+      Live.avatar(el2.querySelector('.av'), x);
       el2.querySelector('.nm').textContent = x.name + ' · ' + Live.ago(x.updated_at);
       mk.setLngLat([x.lon, x.lat]);
     });
     Object.keys(Live.markers).forEach(function (id) { if (!seen[id]) { Live.markers[id].remove(); delete Live.markers[id]; } });
+  },
+  initials: function (nm) { return (nm || '?').trim().split(/\s+/).map(function (w) { return w[0]; }).slice(0, 2).join('').toUpperCase(); },
+  /** Isi bulatan penanda: foto profil bila ada (gagal dimuat → inisial). */
+  avatar: function (av, x) {
+    av.style.backgroundColor = Live.color(x.user_id);
+    if (x.photo && /^https:\/\//.test(x.photo)) {
+      if (av._photo !== x.photo) {
+        av._photo = x.photo; av.textContent = ''; av.classList.add('ph');
+        var img = new Image(); img.onload = function () { if (av._photo === x.photo) av.style.backgroundImage = 'url("' + x.photo.replace(/["\\]/g, '') + '")'; };
+        img.onerror = function () { if (av._photo === x.photo) { av._photo = 'err'; av.classList.remove('ph'); av.style.backgroundImage = ''; av.textContent = Live.initials(x.name); } };
+        img.src = x.photo;
+      }
+    } else { av._photo = ''; av.classList.remove('ph'); av.style.backgroundImage = ''; av.textContent = Live.initials(x.name); }
+  },
+  /** Kartu info anggota: foto besar, waktu & akurasi, tombol zoom / ikuti. */
+  info: function (uid) {
+    var d = Live.list.find(function (y) { return y.user_id === uid; }); if (!d) return;
+    var hm = function (t) { return new Date(t).toLocaleTimeString(I18N.locale(), { hour: '2-digit', minute: '2-digit' }); };
+    var dist = GPS.pos ? Geo.haversine([GPS.pos.lon, GPS.pos.lat], [d.lon, d.lat]) : null;
+    var roleNm = { admin: 'Admin', supervisor: 'Supervisor', surveyor: 'Surveyor', viewer: 'Viewer' }[d.role] || d.role || '';
+    var ph = d.photo && /^https:\/\//.test(d.photo) ? '<img src="' + esc(d.photo) + '" alt="" style="width:96px;height:96px;border-radius:50%;object-fit:cover;border:3px solid ' + Live.color(uid) + '" onerror="this.outerHTML=\'<div class=&quot;live-big&quot; style=&quot;background:' + Live.color(uid) + '&quot;>' + esc(Live.initials(d.name)) + '</div>\'">' : '<div class="live-big" style="background:' + Live.color(uid) + '">' + esc(Live.initials(d.name)) + '</div>';
+    modal({ title: '📍 ' + d.name, body: '<div style="text-align:center;margin-bottom:10px">' + ph + '</div><table class="t">' +
+      (roleNm ? '<tr><th>Peran</th><td>' + esc(roleNm) + '</td></tr>' : '') +
+      '<tr><th>Posisi terakhir</th><td>' + Live.ago(d.updated_at) + ' (' + hm(d.updated_at) + ')</td></tr>' +
+      (d.acc ? '<tr><th>Akurasi GPS</th><td>±' + fmtNum(d.acc, 0) + ' m</td></tr>' : '') +
+      (dist !== null ? '<tr><th>Jarak dari Anda</th><td>' + (dist >= 1000 ? fmtNum(dist / 1000, 2) + ' km' : fmtNum(dist, 0) + ' m') + '</td></tr>' : '') +
+      '<tr><th>Koordinat</th><td translate="no">' + d.lat.toFixed(6) + ', ' + d.lon.toFixed(6) + '</td></tr>' +
+      '<tr><th>Berbagi sampai</th><td>' + hm(d.expires_at) + '</td></tr></table>',
+      buttons: [{ label: '🔍 Zoom ke sini', cls: 'primary', onClick: function () { MapView.map.flyTo({ center: [d.lon, d.lat], zoom: Math.max(MapView.map.getZoom(), 18) }); } },
+        { label: '🧭 Arahkan (Google Maps)', onClick: function () { window.open('https://www.google.com/maps/dir/?api=1&destination=' + d.lat + ',' + d.lon, '_blank'); return false; } },
+        { label: 'Tutup' }] });
   },
   ui: function () {
     var b = $('#btn-live'), n = $('#live-n'), pill = $('#live-pill'); if (!b) return;
@@ -2310,7 +2342,7 @@ var Live = {
     var items = [];
     if (Live.sharing()) items.push({ label: '⏹ Hentikan berbagi lokasi', onClick: function () { Live.stop(); } }, { label: '⏱ Perpanjang 1 jam', onClick: function () { Live.start(Math.min(720, Math.round((Live.until - Date.now()) / 60000) + 60)); } });
     else [[15, '15 menit'], [60, '1 jam'], [480, '8 jam']].forEach(function (d) { items.push({ label: '📡 Bagikan lokasi ' + d[1], onClick: function () { Live.start(d[0]); } }); });
-    Live.others().forEach(function (x) { items.push({ label: '📍 ' + x.name + ' (' + Live.ago(x.updated_at) + ')', onClick: function () { MapView.map.flyTo({ center: [x.lon, x.lat], zoom: Math.max(MapView.map.getZoom(), 16) }); } }); });
+    Live.others().forEach(function (x) { items.push({ label: '📍 ' + x.name + ' (' + Live.ago(x.updated_at) + ')', onClick: function () { MapView.map.flyTo({ center: [x.lon, x.lat], zoom: Math.max(MapView.map.getZoom(), 17) }); setTimeout(function () { Live.info(x.user_id); }, 600); } }); });
     if (!Live.others().length) items.push({ label: 'Belum ada anggota lain yang berbagi lokasi', onClick: function () { } });
     popMenu(anchor, items);
   }
