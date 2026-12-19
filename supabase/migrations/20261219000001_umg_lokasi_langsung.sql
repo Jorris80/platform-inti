@@ -66,7 +66,8 @@ begin
   if v_org is null or public.umg2_role(v_org) is null then perform public.umg2_fail('NO_ORG', 'Akun belum terdaftar / dinonaktifkan di organisasi UMG.'); end if;
   delete from umg2_live_loc where org_id = v_org and expires_at < now() - interval '1 day';   -- bersih-bersih
   return (select coalesce(jsonb_agg(jsonb_build_object(
-      'user_id', l.user_id, 'name', coalesce(nullif(pr.full_name, ''), split_part(pr.email, '@', 1), '-'),
+      'user_id', l.user_id, 'name', coalesce(nullif(pr.full_name, ''), split_part(pr.email, '@', 1), '-'), 'photo', coalesce(pr.avatar_url, ''),
+      'role', public.umg2_role_of(v_org, l.user_id),
       'lon', l.lon, 'lat', l.lat, 'acc', l.acc, 'heading', l.heading, 'speed', l.speed,
       'updated_at', l.updated_at, 'expires_at', l.expires_at, 'me', l.user_id = auth.uid()) order by l.updated_at desc), '[]'::jsonb)
     from umg2_live_loc l left join profiles pr on pr.id = l.user_id
