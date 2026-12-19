@@ -72,6 +72,10 @@ main{grid-area:main;position:relative;overflow:hidden}
 .tools{position:absolute;right:10px;top:64px;display:grid;grid-auto-flow:column;grid-template-rows:repeat(30,auto);gap:6px;z-index:5;direction:rtl;align-content:start}.tools>*{direction:ltr}
 .tools .btn{width:44px;height:44px;padding:0;box-shadow:var(--shadow);border-radius:11px}
 .tools .btn.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+.live-pill{position:absolute;left:10px;bottom:72px;z-index:5;box-shadow:var(--shadow);background:#0e7a5f;color:#fff;border-color:#0e7a5f;cursor:pointer;max-width:calc(100% - 70px)}
+#btn-live{position:relative}#btn-live.on{background:#0e7a5f;color:#fff}.live-n{position:absolute;top:-4px;right:-4px;min-width:18px;height:18px;border-radius:9px;background:#dc2626;color:#fff;font-size:11px;line-height:18px;text-align:center;padding:0 4px}
+.live-mk{display:flex;flex-direction:column;align-items:center;pointer-events:auto;cursor:pointer}.live-mk .av{width:30px;height:30px;border-radius:50%;border:3px solid #fff;box-shadow:0 1px 6px rgba(0,0,0,.45);color:#fff;font:700 12px/24px system-ui;text-align:center}
+.live-mk .nm{margin-top:2px;background:rgba(15,23,42,.85);color:#fff;font:600 11px/1.3 system-ui;padding:1px 6px;border-radius:8px;white-space:nowrap}.live-mk.stale .av{filter:grayscale(1);opacity:.65}
 .gps-chip{position:absolute;left:10px;bottom:30px;z-index:5;box-shadow:var(--shadow);max-width:calc(100% - 70px)}.gps-chip .lbl{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tab.map.drawing [data-hide-draw]{display:none}
 .dp-head{display:flex;gap:8px;align-items:flex-start}.dp-title{flex:1;min-width:0}.dp-title b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -255,6 +259,7 @@ table.t td.num,table.t th.num{width:1%;text-align:right;color:var(--muted)}
         <button class="btn" data-tool="measure" data-hide-draw title="Ukur jarak/luas"><svg class="svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 17L17 3l4 4L7 21z"/><path d="M7 13l2 2M10 10l2 2M13 7l2 2"/></svg></button>
         <button class="btn" id="btn-gps" title="GPS nyala/mati"><svg class="svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/><circle cx="12" cy="12" r="7"/></svg></button>
         <button class="btn" id="btn-north" title="Tegakkan peta (utara di atas, tidak miring)"><svg class="svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10" stroke-width="1.6"/><g class="needle"><path d="M12 2.8l4.3 9.2H7.7z" fill="#ef4444" stroke="#fff" stroke-width="1" stroke-linejoin="round"/><path d="M12 21.2L7.7 12h8.6z" fill="currentColor" stroke="none" opacity=".55"/></g></svg></button>
+        <button class="btn" id="btn-live" title="Bagikan lokasi langsung ke tim"><svg class="svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="11" r="2.2" fill="currentColor"/><path d="M8.2 14.8a5.4 5.4 0 0 1 0-7.6M15.8 7.2a5.4 5.4 0 0 1 0 7.6M5.4 17.6a9.4 9.4 0 0 1 0-13.2M18.6 4.4a9.4 9.4 0 0 1 0 13.2"/><path d="M12 13.5v7"/></svg><span class="live-n hidden" id="live-n"></span></button>
         <button class="btn" id="btn-follow" title="Ikuti posisi GPS: MATI" aria-pressed="false"><svg class="svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 2l7 19-7-4-7 4z"/></svg></button>
         <button class="btn" data-hide-draw id="btn-layers" title="Layer, basemap &amp; foto udara PMTiles"><svg class="svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/></svg></button>
         <button class="btn" data-hide-draw id="btn-query" title="Query atribut (seleksi & filter)"><svg class="svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 4h18l-7 8v6l-4 2v-8z"/></svg></button>
@@ -262,6 +267,7 @@ table.t td.num,table.t th.num{width:1%;text-align:right;color:var(--muted)}
         <button class="btn" data-hide-draw id="btn-print" title="Cetak peta A4/A3 (PDF)"><svg class="svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M6 14h12v7H6z"/></svg></button>
         <button class="btn" data-hide-draw id="btn-fit" title="Zoom ke data"><svg class="svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
       </div>
+      <span class="pill live-pill hidden" id="live-pill"></span>
       <span class="pill gps-chip" id="gps-chip"><span class="dot off"></span><span class="lbl">GPS mati</span></span>
       <div class="draw-panel hidden" id="draw-panel"></div>
       <div class="draw-panel edit-panel hidden" id="edit-panel"></div>
@@ -280,9 +286,9 @@ table.t td.num,table.t th.num{width:1%;text-align:right;color:var(--muted)}
 <div id="toasts"></div>
 <noscript>Aplikasi ini membutuhkan JavaScript.</noscript>
 
-<script src="config.js?v=10-1"></script>
-<script src="supabase.js?v=10-1"></script>
-<script src="supa-api.js?v=10-1"></script>
+<script src="config.js?v=11-1"></script>
+<script src="supabase.js?v=11-1"></script>
+<script src="supa-api.js?v=11-1"></script>
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js" crossorigin="anonymous"></script>
 <script src="https://unpkg.com/pmtiles@3.2.1/dist/pmtiles.js" crossorigin="anonymous"></script>
 <script>
@@ -1032,7 +1038,7 @@ var LEGAL_EN = {
  * Mode: 'gas' (HtmlService/google.script.run), 'remote' (PWA GitHub Pages -> fetch Web App), 'demo' (backend emulasi di browser).
  */
 'use strict';
-var APP_VERSION = '1.17.0', APP_BUILD = '2026-12-18';
+var APP_VERSION = '1.18.0', APP_BUILD = '2026-12-19';
 /** Keterangan sumber posisi fitur: GPS titik, rekam jejak GPS, campuran, atau digitasi manual. */
 function posSource(f, short) {
   var g = f.gps || {}, n = g.samples || 0, acc = g.accuracy ? '±' + fmtNum(g.accuracy, 1) + ' m' : '';
@@ -1410,7 +1416,7 @@ var App = {
     Sync.schedule(800);
   },
   applyBoot: function (b) {
-    clearTimeout(App._refT); App._refT = setTimeout(function () { TeamRef.sync().then(TeamRef.refreshPanels); StorageUse.check(); }, 2000);
+    clearTimeout(App._refT); App._refT = setTimeout(function () { TeamRef.sync().then(TeamRef.refreshPanels); StorageUse.check(); }, 2000); setTimeout(Live.boot, 800);
     S.user = b.user; S.org = b.org; S.perms = b.perms || []; S.settings = b.settings || {}; S.license = b.license || {};
     S.projects = b.projects || []; S.layers = b.layers || []; S.users = b.users || []; S.serverApp = b.app || {};
     if (!S.projects.find(function (p) { return p.id === S.projectId; })) S.projectId = (S.projects.find(function (p) { return p.status !== 'archived'; }) || S.projects[0] || {}).id || '';
@@ -1448,7 +1454,7 @@ var App = {
   leave: function () {
     S.token = ''; LS.set('umg_token', null); IDB.kvSet('boot', null); IDB.kvSet('features', null);
     S.user = null; S.features = new Map(); S.serverVer = {};
-    Draw.cancel(true, false, true); GPS.stop(); Hist.reset();   // rekaman TIDAK dibuang: dipulihkan setelah login lagi
+    Draw.cancel(true, false, true); GPS.stop(); Hist.reset(); Live.reset();   // rekaman TIDAK dibuang: dipulihkan setelah login lagi
     $('#app').classList.add('hidden'); $('#login').classList.remove('hidden');
     $('#lg-pass').value = ''; $('#lg-err').textContent = '';
   },
@@ -1578,7 +1584,7 @@ var GPS = {
       GPS.pos = { lon: p.coords.longitude, lat: p.coords.latitude, acc: p.coords.accuracy, alt: Elev.mdpl(p.coords.altitude, p.coords.latitude, p.coords.longitude), altAcc: p.coords.altitudeAccuracy, ts: p.timestamp };
       // arah gerak dari GPS (course) dipakai bila kompas tidak tersedia & perangkat bergerak
       if (p.coords.heading !== null && isFinite(p.coords.heading) && (p.coords.speed || 0) > 0.7) { GPS.course = p.coords.heading; GPS.courseTs = Date.now(); GPS.checkCompass(p.coords); }
-      GPS.err = ''; GPS.chip(); MapView.drawGps();
+      GPS.err = ''; GPS.chip(); MapView.drawGps(); Live.onFix();
       if (GPS.follow && MapView.map) MapView.map.easeTo({ center: [GPS.pos.lon, GPS.pos.lat], duration: 400 });
       if (GPS.track && !GPS.trackPaused && Draw.mode && Draw.mode !== 'Point' && Draw.mode !== 'measure') GPS.trackPoint();
     }, function (e) {
@@ -1764,6 +1770,8 @@ var MapView = {
     m.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'bottom-right');
     m.addControl(new maplibregl.ScaleControl({ unit: 'metric' }), 'bottom-right');
     [300, 1200, 3000].forEach(function (t) { setTimeout(function () { try { if (!MapView.ready) { m.resize(); m.triggerRepaint(); } } catch (e) { } }, t); });
+    m.on('webglcontextlost', function () { MapView._glLost = Date.now(); });
+    m.on('webglcontextrestored', function () { MapView._glLost = 0; setTimeout(MapView.heal, 150); });
     m.on('load', function () { MapView.ready = true; MapView.addLayers(); Overlays.restoreAll(); MapView.refreshData(); PMT.restore(); setTimeout(Draw.restore, 300); });
     m.on('moveend', debounce(function () { LS.set('umg_view', JSON.stringify({ center: m.getCenter().toArray(), zoom: m.getZoom() })); }, 500));
     m.on('click', MapView.onClick);
@@ -1796,6 +1804,8 @@ var MapView = {
     add({ id: 'd-line', type: 'line', source: 'draft', filter: ['in', ['geometry-type'], ['literal', ['LineString', 'Polygon']]], paint: { 'line-color': '#f59e0b', 'line-width': 3 } });
     add({ id: 'd-pt', type: 'circle', source: 'draft', filter: ['==', ['geometry-type'], 'Point'], paint: { 'circle-radius': 5, 'circle-color': '#fff', 'circle-stroke-width': 2.5, 'circle-stroke-color': '#f59e0b' } });
   },
+  /** Bangun ulang gaya peta (basemap, layer, ikon) — dipakai setelah grafis HP dipulihkan. */
+  heal: function () { var m = MapView.map; if (!m || !MapView.ready) return; try { MapView.restyle(); } catch (e) { try { m.resize(); m.triggerRepaint(); } catch (e2) { } } },
   restyle: function () {
     var m = MapView.map; if (!m) return;
     m.setStyle(MapView.basemapStyle());
@@ -2178,6 +2188,95 @@ var PMT = {
     }; });
     $$('[data-use]', box).forEach(function (b) { b.onclick = function () { run(async function () { var r = await IDB.get('pmtiles', b.getAttribute('data-use')); return PMT.attach({ name: r.name, blob: r.blob }, { label: r.name + ' (offline)' }); }); }; });
     $$('[data-rm]', box).forEach(function (b) { b.onclick = async function () { var n = b.getAttribute('data-rm'); if (!(await confirmBox('Hapus arsip offline', 'Hapus "' + n + '" dari perangkat?', 'Hapus', true))) return; if (PMT.active && PMT.active.src.name === n) { PMT.detach(); LS.set('umg_pmt_active', null); } await IDB.del('pmtiles', n); PMT.renderBox(box); }; });
+  }
+};
+
+// ======================================================= LOKASI LANGSUNG (berbagi posisi ke tim)
+var Live = {
+  POLL: 15000, SEND_MS: 10000, SEND_M: 15,
+  until: 0, list: [], markers: {}, _t: null, _ui: null, sentAt: 0, sentPos: null, sending: false,
+  on: function () { return CONFIG.MODE === 'supabase'; },
+  key: function () { return 'umg_live_until_' + (S.user ? S.user.id : ''); },
+  sharing: function () { return Live.until > Date.now(); },
+  boot: function () {
+    if (!Live.on() || !S.user) return;
+    Live.until = Number(LS.get(Live.key()) || 0); if (!Live.sharing()) Live.until = 0;
+    if (Live.sharing() && GPS.watch === null) GPS.start();
+    clearInterval(Live._ui); Live._ui = setInterval(Live.ui, 30000);
+    Live.ui(); Live.poll();
+  },
+  reset: function () { clearTimeout(Live._t); clearInterval(Live._ui); Live._t = Live._ui = null; Live.list = []; Live.until = 0; Live.render(); Live.ui(); },
+  pos: function () { var p = GPS.pos; if (!p) return null; var h = GPS.dir ? GPS.dir() : null; return { lon: p.lon, lat: p.lat, acc: p.acc, heading: h, speed: null }; },
+  start: async function (min) {
+    if (GPS.watch === null) GPS.start();
+    var t0 = Date.now(); while (!GPS.pos && Date.now() - t0 < 15000) await new Promise(function (r) { setTimeout(r, 300); });
+    if (!GPS.pos) return toast('Posisi GPS belum didapat. Pastikan GPS & izin lokasi aktif, lalu coba lagi.', 'err', 6000);
+    try { var r = await Api.call('live.share', Object.assign(Live.pos(), { minutes: min })); }
+    catch (e) { return toast(e.network ? 'Perlu internet untuk mulai berbagi lokasi.' : e.message, 'err', 6000); }
+    Live.until = Date.parse(r.expires_at) || (Date.now() + min * 60000); LS.set(Live.key(), String(Live.until));
+    Live.sentAt = Date.now(); Live.sentPos = GPS.pos;
+    toast('📡 Lokasi Anda dibagikan ke tim selama ' + Live.dur(min) + '. Biarkan UMG tetap terbuka & layar menyala agar posisi terus diperbarui.', 'ok', 7000);
+    Live.ui(); Live.poll();
+  },
+  stop: async function (quiet) {
+    Live.until = 0; LS.set(Live.key(), null); Live.ui();
+    try { await Api.call('live.stop'); } catch (e) { }
+    if (!quiet) toast('Berbagi lokasi dihentikan.', 'ok'); Live.poll();
+  },
+  /** Dipanggil pada setiap posisi GPS baru: kirim tiap ≥10 dtk, atau saat pindah ≥15 m. */
+  onFix: function () {
+    if (!Live.sharing() || !GPS.pos || Live.sending || !S.online) return;
+    var moved = Live.sentPos ? Geo.haversine([Live.sentPos.lon, Live.sentPos.lat], [GPS.pos.lon, GPS.pos.lat]) : 1e9;
+    if (Date.now() - Live.sentAt < Live.SEND_MS && moved < Live.SEND_M) return;
+    if (Date.now() - Live.sentAt < 3000) return;
+    Live.sending = true; Live.sentAt = Date.now(); Live.sentPos = GPS.pos;
+    Api.call('live.share', Live.pos()).then(function (r) { if (r && r.active === false) { Live.until = 0; LS.set(Live.key(), null); Live.ui(); toast('Waktu berbagi lokasi telah habis.', '', 4000); } })
+      .catch(function () { }).then(function () { Live.sending = false; });
+  },
+  poll: async function () {
+    clearTimeout(Live._t);
+    if (!Live.on() || !S.user) return;
+    if (S.online && !document.hidden) { try { Live.list = (await Api.call('live.list')) || []; Live.render(); Live.ui(); } catch (e) { } }
+    Live._t = setTimeout(Live.poll, Live.POLL);
+  },
+  color: function (id) { var h = 0; String(id).split('').forEach(function (c) { h = (h * 31 + c.charCodeAt(0)) % 360; }); return 'hsl(' + h + ',70%,42%)'; },
+  ago: function (t) { var s = Math.max(0, Math.round((Date.now() - Date.parse(t)) / 1000)); return s < 60 ? 'baru saja' : s < 3600 ? Math.round(s / 60) + ' mnt lalu' : Math.round(s / 3600) + ' jam lalu'; },
+  dur: function (min) { return min >= 60 ? (min / 60) + ' jam' : min + ' menit'; },
+  others: function () { return Live.list.filter(function (x) { return !x.me; }); },
+  render: function () {
+    var m = MapView.map, seen = {};
+    if (m && MapView.ready) Live.others().forEach(function (x) {
+      seen[x.user_id] = 1;
+      var mk = Live.markers[x.user_id], stale = Date.now() - Date.parse(x.updated_at) > 180000;
+      if (!mk) {
+        var el = document.createElement('div'); el.className = 'live-mk';
+        el.innerHTML = '<div class="av"></div><div class="nm"></div>';
+        el.onclick = function (e) { e.stopPropagation(); var d = Live.list.find(function (y) { return y.user_id === x.user_id; }); if (d) toast('📍 ' + d.name + ' · ' + Live.ago(d.updated_at) + (d.acc ? ' · ±' + fmtNum(d.acc, 0) + ' m' : '') + ' · berbagi sampai ' + new Date(d.expires_at).toLocaleTimeString(I18N.locale(), { hour: '2-digit', minute: '2-digit' }), '', 5000); };
+        mk = Live.markers[x.user_id] = new maplibregl.Marker({ element: el, anchor: 'top', offset: [0, -15] }).setLngLat([x.lon, x.lat]).addTo(m);
+      }
+      var el2 = mk.getElement(); el2.classList.toggle('stale', stale);
+      el2.querySelector('.av').style.background = Live.color(x.user_id); el2.querySelector('.av').textContent = (x.name || '?').trim().split(/\s+/).map(function (w) { return w[0]; }).slice(0, 2).join('').toUpperCase();
+      el2.querySelector('.nm').textContent = x.name + ' · ' + Live.ago(x.updated_at);
+      mk.setLngLat([x.lon, x.lat]);
+    });
+    Object.keys(Live.markers).forEach(function (id) { if (!seen[id]) { Live.markers[id].remove(); delete Live.markers[id]; } });
+  },
+  ui: function () {
+    var b = $('#btn-live'), n = $('#live-n'), pill = $('#live-pill'); if (!b) return;
+    var on = Live.on() && !!S.user; b.classList.toggle('hidden', !on); if (!on) { if (pill) pill.classList.add('hidden'); return; }
+    if (Live.until && !Live.sharing()) { Live.until = 0; LS.set(Live.key(), null); }
+    b.classList.toggle('on', Live.sharing());
+    var k = Live.others().length; n.textContent = k; n.classList.toggle('hidden', !k);
+    if (Live.sharing()) { var left = Math.max(1, Math.round((Live.until - Date.now()) / 60000)); pill.innerHTML = '📡 Lokasi dibagikan · sisa ' + (left >= 60 ? Math.floor(left / 60) + ' j ' + (left % 60) + ' m' : left + ' mnt') + (GPS.watch === null ? ' · GPS mati!' : '') + ' &nbsp;✕'; pill.classList.remove('hidden'); }
+    else pill.classList.add('hidden');
+  },
+  menu: function (anchor) {
+    var items = [];
+    if (Live.sharing()) items.push({ label: '⏹ Hentikan berbagi lokasi', onClick: function () { Live.stop(); } }, { label: '⏱ Perpanjang 1 jam', onClick: function () { Live.start(Math.min(720, Math.round((Live.until - Date.now()) / 60000) + 60)); } });
+    else [[15, '15 menit'], [60, '1 jam'], [480, '8 jam']].forEach(function (d) { items.push({ label: '📡 Bagikan lokasi ' + d[1], onClick: function () { Live.start(d[0]); } }); });
+    Live.others().forEach(function (x) { items.push({ label: '📍 ' + x.name + ' (' + Live.ago(x.updated_at) + ')', onClick: function () { MapView.map.flyTo({ center: [x.lon, x.lat], zoom: Math.max(MapView.map.getZoom(), 16) }); } }); });
+    if (!Live.others().length) items.push({ label: 'Belum ada anggota lain yang berbagi lokasi', onClick: function () { } });
+    popMenu(anchor, items);
   }
 };
 
@@ -3423,6 +3522,8 @@ function bindGlobal() {
   $('#pill-net').onclick = function () { App.show('sync'); };
   $$('[data-tool]').forEach(function (b) { b.onclick = function () { Draw.tool(b.getAttribute('data-tool')); }; });
   $('#btn-follow').onclick = function () { GPS.setFollow(!GPS.follow, true); };
+  $('#btn-live').onclick = function () { Live.menu(this); };
+  $('#live-pill').onclick = function () { Live.menu(this); };
   $('#btn-north').onclick = function () {
     var m = MapView.map; if (!m) return;
     if (Math.abs(m.getBearing()) > 0.5 || m.getPitch() > 0.5) { MapView.resetNorth(); toast('Peta ditegakkan: utara di atas, tidak miring.', 'ok', 2000); return; }
@@ -3441,7 +3542,10 @@ function bindGlobal() {
   $('#sel-layer').onchange = function (e) { S.layerId = e.target.value; var l = layerById(S.layerId); if (l && LyrPref.locked(l.id)) toast('🔒 Layer "' + l.name + '" terkunci, hanya untuk dilihat.', '', 3500); };
   function net() { S.online = navigator.onLine; var p = $('#pill-net'); $('.dot', p).className = 'dot' + (S.online ? '' : ' off'); $('.lbl', p).textContent = CONFIG.MODE === 'demo' ? 'Demo' : (S.online ? 'Online' : 'Offline'); if (S.online) { Sync.backoff = 2000; Sync.schedule(500); } }
   window.addEventListener('online', net); window.addEventListener('offline', net); net();
-  document.addEventListener('visibilitychange', function () { if (!document.hidden && S.user) { Sync.schedule(300); if (S.online && Date.now() - (App._bootAt || 0) > 600000) App.refreshBoot(); } });
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) { MapView._hiddenAt = Date.now(); return; }
+    if (MapView.map && MapView.ready) { try { MapView.map.resize(); MapView.map.triggerRepaint(); } catch (e) { } if (MapView._hiddenAt && Date.now() - MapView._hiddenAt > 60000) setTimeout(MapView.heal, 300); }
+    if (!document.hidden && S.user) { Sync.schedule(300); if (S.online && Date.now() - (App._bootAt || 0) > 600000) App.refreshBoot(); } });
 }
 
 async function boot() {
