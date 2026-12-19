@@ -286,9 +286,9 @@ table.t td.num,table.t th.num{width:1%;text-align:right;color:var(--muted)}
 <div id="toasts"></div>
 <noscript>Aplikasi ini membutuhkan JavaScript.</noscript>
 
-<script src="config.js?v=11-1"></script>
-<script src="supabase.js?v=11-1"></script>
-<script src="supa-api.js?v=11-1"></script>
+<script src="config.js?v=11-2"></script>
+<script src="supabase.js?v=11-2"></script>
+<script src="supa-api.js?v=11-2"></script>
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js" crossorigin="anonymous"></script>
 <script src="https://unpkg.com/pmtiles@3.2.1/dist/pmtiles.js" crossorigin="anonymous"></script>
 <script>
@@ -1038,7 +1038,7 @@ var LEGAL_EN = {
  * Mode: 'gas' (HtmlService/google.script.run), 'remote' (PWA GitHub Pages -> fetch Web App), 'demo' (backend emulasi di browser).
  */
 'use strict';
-var APP_VERSION = '1.18.0', APP_BUILD = '2026-12-19';
+var APP_VERSION = '1.18.1', APP_BUILD = '2026-12-19';
 /** Keterangan sumber posisi fitur: GPS titik, rekam jejak GPS, campuran, atau digitasi manual. */
 function posSource(f, short) {
   var g = f.gps || {}, n = g.samples || 0, acc = g.accuracy ? '±' + fmtNum(g.accuracy, 1) + ' m' : '';
@@ -1770,9 +1770,10 @@ var MapView = {
     m.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'bottom-right');
     m.addControl(new maplibregl.ScaleControl({ unit: 'metric' }), 'bottom-right');
     [300, 1200, 3000].forEach(function (t) { setTimeout(function () { try { if (!MapView.ready) { m.resize(); m.triggerRepaint(); } } catch (e) { } }, t); });
-    m.on('webglcontextlost', function () { MapView._glLost = Date.now(); });
+    m.on('webglcontextlost', function () { if (MapView.map !== m) return; MapView._glLost = Date.now(); setTimeout(function () { if (MapView.map === m && MapView._glLost && !document.hidden) MapView.rebuild('konteks grafis hilang'); }, 3000); });
     m.on('webglcontextrestored', function () { MapView._glLost = 0; setTimeout(MapView.heal, 150); });
-    m.on('load', function () { MapView.ready = true; MapView.addLayers(); Overlays.restoreAll(); MapView.refreshData(); PMT.restore(); setTimeout(Draw.restore, 300); });
+    m.on('load', function () { MapView.ready = true; MapView.addLayers(); Overlays.restoreAll(); MapView.refreshData(); PMT.restore();
+      if (MapView._rebuilt) { MapView._rebuilt = false; setTimeout(function () { Draw.render(); MapView.drawGps(); Live.render(); }, 300); } else setTimeout(Draw.restore, 300); });
     m.on('moveend', debounce(function () { LS.set('umg_view', JSON.stringify({ center: m.getCenter().toArray(), zoom: m.getZoom() })); }, 500));
     m.on('click', MapView.onClick);
     MapView.applyRotate(); m.on('rotate', MapView.updateNorth); m.on('pitch', MapView.updateNorth);
@@ -1803,6 +1804,26 @@ var MapView = {
     add({ id: 'd-fill', type: 'fill', source: 'draft', filter: ['==', ['geometry-type'], 'Polygon'], paint: { 'fill-color': '#f59e0b', 'fill-opacity': 0.2 } });
     add({ id: 'd-line', type: 'line', source: 'draft', filter: ['in', ['geometry-type'], ['literal', ['LineString', 'Polygon']]], paint: { 'line-color': '#f59e0b', 'line-width': 3 } });
     add({ id: 'd-pt', type: 'circle', source: 'draft', filter: ['==', ['geometry-type'], 'Point'], paint: { 'circle-radius': 5, 'circle-color': '#fff', 'circle-stroke-width': 2.5, 'circle-stroke-color': '#f59e0b' } });
+  },
+  /** Grafis peta mati (HP mencabut WebGL & tidak mengembalikannya)? */
+  dead: function () { var m = MapView.map; if (!m) return false; try { var gl = m.painter && m.painter.context && m.painter.context.gl; return !gl || gl.isContextLost(); } catch (e) { return false; } },
+  /** Buat ulang peta dari nol di posisi yang sama (data, layer, rekaman tetap aman di memori/perangkat). */
+  rebuild: function (why) {
+    var m = MapView.map; if (!m || MapView._rebuilding) return; MapView._rebuilding = true;
+    try { LS.set('umg_view', JSON.stringify({ center: m.getCenter().toArray(), zoom: m.getZoom() })); } catch (e) { }
+    try { Object.keys(Live.markers).forEach(function (k) { Live.markers[k].remove(); }); Live.markers = {}; } catch (e) { }
+    try { m.remove(); } catch (e) { }
+    MapView.map = null; MapView.ready = false; MapView._glLost = 0; MapView._rebuilt = true;
+    var el = $('#map'); if (el) el.innerHTML = '';
+    try { MapView.ensure(); } finally { MapView._rebuilding = false; }
+    console.info('Peta dibuat ulang:', why || '');
+  },
+  /** Pastikan peta benar-benar menggambar; bila tidak dalam 2,5 detik → buat ulang. */
+  verify: function () {
+    var m = MapView.map; if (!m || document.hidden) return;
+    if (MapView.dead()) return MapView.rebuild('grafis mati');
+    var ok = false; m.once('render', function () { ok = true; }); try { m.resize(); m.triggerRepaint(); } catch (e) { }
+    setTimeout(function () { if (!ok && MapView.map === m && !document.hidden) MapView.rebuild('peta tidak menggambar'); }, 2500);
   },
   /** Bangun ulang gaya peta (basemap, layer, ikon) — dipakai setelah grafis HP dipulihkan. */
   heal: function () { var m = MapView.map; if (!m || !MapView.ready) return; try { MapView.restyle(); } catch (e) { try { m.resize(); m.triggerRepaint(); } catch (e2) { } } },
@@ -2190,6 +2211,21 @@ var PMT = {
     $$('[data-rm]', box).forEach(function (b) { b.onclick = async function () { var n = b.getAttribute('data-rm'); if (!(await confirmBox('Hapus arsip offline', 'Hapus "' + n + '" dari perangkat?', 'Hapus', true))) return; if (PMT.active && PMT.active.src.name === n) { PMT.detach(); LS.set('umg_pmt_active', null); } await IDB.del('pmtiles', n); PMT.renderBox(box); }; });
   }
 };
+
+// ======================================================= LAYAR TETAP MENYALA (saat merekam / berbagi lokasi)
+var Wake = {
+  lock: null, busy: false,
+  want: function () { return (S.user && Live.sharing()) || Draw.isRec() || (!!Draw.mode && Draw.trackState() !== 'off'); },
+  sync: async function () {
+    if (!('wakeLock' in navigator) || Wake.busy) return;
+    Wake.busy = true;
+    try {
+      if (Wake.want() && !document.hidden) { if (!Wake.lock) { Wake.lock = await navigator.wakeLock.request('screen'); Wake.lock.addEventListener('release', function () { Wake.lock = null; }); } }
+      else if (Wake.lock) { var l = Wake.lock; Wake.lock = null; await l.release(); }
+    } catch (e) { Wake.lock = null; } finally { Wake.busy = false; }
+  }
+};
+setInterval(Wake.sync, 4000);
 
 // ======================================================= LOKASI LANGSUNG (berbagi posisi ke tim)
 var Live = {
@@ -3544,7 +3580,13 @@ function bindGlobal() {
   window.addEventListener('online', net); window.addEventListener('offline', net); net();
   document.addEventListener('visibilitychange', function () {
     if (document.hidden) { MapView._hiddenAt = Date.now(); return; }
-    if (MapView.map && MapView.ready) { try { MapView.map.resize(); MapView.map.triggerRepaint(); } catch (e) { } if (MapView._hiddenAt && Date.now() - MapView._hiddenAt > 60000) setTimeout(MapView.heal, 300); }
+    if (MapView.map) setTimeout(function () {
+      if (document.hidden || !MapView.map) return;
+      if (MapView._glLost || MapView.dead()) return MapView.rebuild('kembali dari latar belakang');
+      if (MapView.ready && MapView._hiddenAt && Date.now() - MapView._hiddenAt > 60000) MapView.heal();
+      MapView.verify();
+    }, 500);
+    Wake.sync();
     if (!document.hidden && S.user) { Sync.schedule(300); if (S.online && Date.now() - (App._bootAt || 0) > 600000) App.refreshBoot(); } });
 }
 
