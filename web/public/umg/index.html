@@ -287,9 +287,9 @@ table.t td.num,table.t th.num{width:1%;text-align:right;color:var(--muted)}
 <div id="toasts"></div>
 <noscript>Aplikasi ini membutuhkan JavaScript.</noscript>
 
-<script src="config.js?v=11-3"></script>
-<script src="supabase.js?v=11-3"></script>
-<script src="supa-api.js?v=11-3"></script>
+<script src="config.js?v=11-4"></script>
+<script src="supabase.js?v=11-4"></script>
+<script src="supa-api.js?v=11-4"></script>
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js" crossorigin="anonymous"></script>
 <script src="https://unpkg.com/pmtiles@3.2.1/dist/pmtiles.js" crossorigin="anonymous"></script>
 <script>
@@ -1039,7 +1039,7 @@ var LEGAL_EN = {
  * Mode: 'gas' (HtmlService/google.script.run), 'remote' (PWA GitHub Pages -> fetch Web App), 'demo' (backend emulasi di browser).
  */
 'use strict';
-var APP_VERSION = '1.18.2', APP_BUILD = '2026-12-20';
+var APP_VERSION = '1.18.3', APP_BUILD = '2026-12-20';
 /** Keterangan sumber posisi fitur: GPS titik, rekam jejak GPS, campuran, atau digitasi manual. */
 function posSource(f, short) {
   var g = f.gps || {}, n = g.samples || 0, acc = g.accuracy ? '±' + fmtNum(g.accuracy, 1) + ' m' : '';
@@ -2792,7 +2792,7 @@ var FeatureForm = {
       var fd = (l.schema || []).find(function (x) { return x.key === box.getAttribute('data-key'); });
       var hid = $('#fa-' + fd.key, box), sel = $('.rp-sel', box), q = $('.rp-q', box), list = $('.rp-list', box);
       box.parentNode.insertBefore(box, box.parentNode.firstChild);               // relasi ditaruh paling atas
-      var cands = []; S.features.forEach(function (x) { if (!x.deleted && x.layer_id === fd.target) cands.push(x); });
+      var cands = [], anyOwner = can('feature.write.any'); S.features.forEach(function (x) { if (!x.deleted && x.layer_id === fd.target && (anyOwner || x.created_by === S.user.id || (x.id === hid.value || (fd.target_key && String((x.attrs || {})[fd.target_key]) === hid.value)))) cands.push(x); });
       cands.sort(function (a, b) { return cmpVal(featLabel(a), featLabel(b)); });
       var card = function () {
         var p = relFind(fd, hid.value);
@@ -2871,7 +2871,7 @@ var Detail = {
       (f.review_note ? '<tr><th>Catatan review</th><td>' + esc(f.review_note) + ' — ' + esc(userName(f.review_by)) + '</td></tr>' : '') + '</tbody></table></div>' +
       ((f.photos || []).length ? '<div class="thumbs" id="dt-thumbs">' + f.photos.map(function (p, i) { return '<div class="thumb"><img alt="" data-ref="' + esc(p) + '" data-i="' + i + '"></div>'; }).join('') + '</div>' : '') +
       groups.map(function (g, gi) {
-        var canAdd = !f.deleted && (can('feature.write.own') || can('feature.write.any')) && !S.license.read_only && g.layer.geom_type === 'None';
+        var canAdd = !f.deleted && (can('feature.write.any') || (can('feature.write.own') && f.created_by === S.user.id)) && !S.license.read_only && g.layer.geom_type === 'None' && !LyrPref.locked(g.layer.id);
         return '<div class="card rel-card" style="padding:10px"><div class="row wrap"><b class="grow">Data terkait: ' + esc(g.layer.name) + ' <span class="badge">' + g.items.length + '</span></b>' + (g.field.target_key ? '<span class="small muted">kunci: ' + esc(g.key || '—') + '</span>' : '') + (canAdd ? '<button class="btn sm primary" data-addrel="' + gi + '">+ Tambah</button>' : '') + '</div><div data-relbox="' + gi + '">' + RelTable.html(g, gi) + '</div></div>';
       }).join('');
     var btns = [{ label: 'Tutup' }].concat(f.geometry ? [{ label: 'Zoom', onClick: function () { App.show('map'); MapView.fit([f]); return true; } }] : []);
