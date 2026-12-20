@@ -287,9 +287,9 @@ table.t td.num,table.t th.num{width:1%;text-align:right;color:var(--muted)}
 <div id="toasts"></div>
 <noscript>Aplikasi ini membutuhkan JavaScript.</noscript>
 
-<script src="config.js?v=11-4"></script>
-<script src="supabase.js?v=11-4"></script>
-<script src="supa-api.js?v=11-4"></script>
+<script src="config.js?v=11-5"></script>
+<script src="supabase.js?v=11-5"></script>
+<script src="supa-api.js?v=11-5"></script>
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js" crossorigin="anonymous"></script>
 <script src="https://unpkg.com/pmtiles@3.2.1/dist/pmtiles.js" crossorigin="anonymous"></script>
 <script>
@@ -1039,7 +1039,7 @@ var LEGAL_EN = {
  * Mode: 'gas' (HtmlService/google.script.run), 'remote' (PWA GitHub Pages -> fetch Web App), 'demo' (backend emulasi di browser).
  */
 'use strict';
-var APP_VERSION = '1.18.3', APP_BUILD = '2026-12-20';
+var APP_VERSION = '1.18.4', APP_BUILD = '2026-12-20';
 /** Keterangan sumber posisi fitur: GPS titik, rekam jejak GPS, campuran, atau digitasi manual. */
 function posSource(f, short) {
   var g = f.gps || {}, n = g.samples || 0, acc = g.accuracy ? '±' + fmtNum(g.accuracy, 1) + ' m' : '';
@@ -2792,7 +2792,7 @@ var FeatureForm = {
       var fd = (l.schema || []).find(function (x) { return x.key === box.getAttribute('data-key'); });
       var hid = $('#fa-' + fd.key, box), sel = $('.rp-sel', box), q = $('.rp-q', box), list = $('.rp-list', box);
       box.parentNode.insertBefore(box, box.parentNode.firstChild);               // relasi ditaruh paling atas
-      var cands = [], anyOwner = can('feature.write.any'); S.features.forEach(function (x) { if (!x.deleted && x.layer_id === fd.target && (anyOwner || x.created_by === S.user.id || (x.id === hid.value || (fd.target_key && String((x.attrs || {})[fd.target_key]) === hid.value)))) cands.push(x); });
+      var cands = [], anyOwner = can('feature.write.any') || !!l.rel_help; S.features.forEach(function (x) { if (!x.deleted && x.layer_id === fd.target && (anyOwner || x.created_by === S.user.id || (x.id === hid.value || (fd.target_key && String((x.attrs || {})[fd.target_key]) === hid.value)))) cands.push(x); });
       cands.sort(function (a, b) { return cmpVal(featLabel(a), featLabel(b)); });
       var card = function () {
         var p = relFind(fd, hid.value);
@@ -2871,7 +2871,7 @@ var Detail = {
       (f.review_note ? '<tr><th>Catatan review</th><td>' + esc(f.review_note) + ' — ' + esc(userName(f.review_by)) + '</td></tr>' : '') + '</tbody></table></div>' +
       ((f.photos || []).length ? '<div class="thumbs" id="dt-thumbs">' + f.photos.map(function (p, i) { return '<div class="thumb"><img alt="" data-ref="' + esc(p) + '" data-i="' + i + '"></div>'; }).join('') + '</div>' : '') +
       groups.map(function (g, gi) {
-        var canAdd = !f.deleted && (can('feature.write.any') || (can('feature.write.own') && f.created_by === S.user.id)) && !S.license.read_only && g.layer.geom_type === 'None' && !LyrPref.locked(g.layer.id);
+        var canAdd = !f.deleted && (can('feature.write.any') || (can('feature.write.own') && (f.created_by === S.user.id || g.layer.rel_help))) && !S.license.read_only && g.layer.geom_type === 'None' && !LyrPref.locked(g.layer.id);
         return '<div class="card rel-card" style="padding:10px"><div class="row wrap"><b class="grow">Data terkait: ' + esc(g.layer.name) + ' <span class="badge">' + g.items.length + '</span></b>' + (g.field.target_key ? '<span class="small muted">kunci: ' + esc(g.key || '—') + '</span>' : '') + (canAdd ? '<button class="btn sm primary" data-addrel="' + gi + '">+ Tambah</button>' : '') + '</div><div data-relbox="' + gi + '">' + RelTable.html(g, gi) + '</div></div>';
       }).join('');
     var btns = [{ label: 'Tutup' }].concat(f.geometry ? [{ label: 'Zoom', onClick: function () { App.show('map'); MapView.fit([f]); return true; } }] : []);
@@ -3326,7 +3326,7 @@ var Tabs = {
     body.innerHTML = '<div class="row wrap"><label class="f grow">Nama layer <span class="req">*</span><input class="input" id="lf-name" maxlength="120" value="' + esc(l.name) + '"></label><label class="f">Geometri<select class="input" id="lf-geom"' + (l.id && countLayer(l.id) ? ' disabled' : '') + '>' + [['Point', 'Titik'], ['LineString', 'Garis'], ['Polygon', 'Poligon'], ['None', 'Tanpa geometri (tabel)']].map(function (g) { return '<option value="' + g[0] + '"' + (l.geom_type === g[0] ? ' selected' : '') + '>' + g[1] + '</option>'; }).join('') + '</select></label><label class="f">Warna<input type="color" class="input" id="lf-color" value="' + esc(l.style.color || '#e11d48') + '" style="width:64px;padding:4px"></label></div>' +
       '<details class="sym-ed" open><summary><b>Simbologi</b> <span class="small muted">— simbol titik, warna & variasi menurut atribut</span></summary><div id="lf-sym"></div></details>' +
       '<details class="sym-ed"' + (l.style && l.style.label && l.style.label.on ? ' open' : '') + '><summary><b>Label</b> <span class="small muted">— teks dari atribut, tampil di peta & cetak PDF</span></summary><div id="lf-lbl"></div></details>' +
-      '<div class="small muted">CRS penyimpanan: EPSG:4326 (WGS84, GeoJSON RFC 7946). Luas/panjang dihitung geodesik. <b>Tanpa geometri</b> = tabel atribut (mis. inspeksi, pemilik) yang dapat direlasikan ke layer lain lewat atribut tipe <b>Relasi</b>.</div><b class="small">Skema atribut</b><div id="lf-fields" class="col"></div><button class="btn sm" id="lf-add" type="button">+ Atribut</button>';
+      '<div class="small muted">CRS penyimpanan: EPSG:4326 (WGS84, GeoJSON RFC 7946). Luas/panjang dihitung geodesik. <b>Tanpa geometri</b> = tabel atribut (mis. inspeksi, pemilik) yang dapat direlasikan ke layer lain lewat atribut tipe <b>Relasi</b>.</div>' + (CONFIG.MODE === 'supabase' && can('layer.write') ? '<label class="row small" style="margin:8px 0;align-items:flex-start"><input type="checkbox" id="lf-relhelp"' + (l.rel_help ? ' checked' : '') + ' style="margin-top:3px"> <span><b>👥 Surveyor saling bantu</b> — surveyor boleh menambah data di layer ini untuk data induk (atribut Relasi) milik rekan surveyor. Tanpa centang: hanya ke data induk miliknya sendiri.</span></label>' : '') + '<b class="small">Skema atribut</b><div id="lf-fields" class="col"></div><button class="btn sm" id="lf-add" type="button">+ Atribut</button>';
     function draw() {
       $('#lf-fields', body).innerHTML = fields.map(function (f, i) {
         return '<div class="row wrap" style="padding:8px;border:1px solid var(--line);border-radius:9px"><input class="input" data-k="key" data-i="' + i + '" placeholder="kunci (mis. kode_blok)" value="' + esc(f.key) + '" style="flex:1;min-width:120px"><input class="input" data-k="label" data-i="' + i + '" placeholder="Label" value="' + esc(f.label) + '" style="flex:1;min-width:120px"><select class="input" data-k="type" data-i="' + i + '" style="width:120px">' + [['text', 'Teks'], ['number', 'Angka'], ['integer', 'Bulat'], ['select', 'Pilihan'], ['date', 'Tanggal'], ['bool', 'Ya/Tidak'], ['relation', 'Relasi']].map(function (t) { return '<option value="' + t[0] + '"' + (f.type === t[0] ? ' selected' : '') + '>' + t[1] + '</option>'; }).join('') + '</select><label class="row small"><input type="checkbox" data-k="required" data-i="' + i + '"' + (f.required ? ' checked' : '') + '> Wajib</label><button class="btn sm danger" data-del="' + i + '" type="button">✕</button>' + (f.type === 'select' ? '<input class="input" data-k="options" data-i="' + i + '" placeholder="Opsi dipisah koma" value="' + esc((f.options || []).join(',')) + '" style="flex-basis:100%">' : '') +
@@ -3431,6 +3431,7 @@ var Tabs = {
     } }] : []) : []).concat([{ label: 'Simpan', cls: 'primary', onClick: async function () {
       fields.forEach(function (f) { if (!f.key && f.label) f.key = f.label.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').replace(/^(\d)/, 'f_$1'); });
       var saved = await Api.call('layers.save', { id: l.id, project_id: l.project_id, name: $('#lf-name', body).value, geom_type: $('#lf-geom', body).value, style: { color: $('#lf-color', body).value, symbol: st.symbol, mode: st.mode, size: st.size, by: st.by || '', classes: st.by ? st.classes.filter(function (c) { return String(c.v).trim() !== ''; }) : [], label: Labels.collect($('#lf-lbl', body)) }, schema: fields });
+      var rh = $('#lf-relhelp', body); if (rh && !!rh.checked !== !!saved.rel_help) saved = await Api.call('layers.relhelp', { id: saved.id, on: rh.checked });
       App.applyLayer(saved); toast('Layer tersimpan.', 'ok');
     } }]) });
   },

@@ -12,7 +12,7 @@
  */
 'use strict';
 var SupaApi = (function () {
-  var STAGE = '2c'; var BUILD = '2c-live1';
+  var STAGE = '2c'; var BUILD = '2c-bantu1';
   var NEXT = {};   // semua aksi sudah dipindah
   var TIMEOUT = 45000;
   var sb = null;
@@ -271,6 +271,7 @@ var SupaApi = (function () {
   H['live.stop'] = async function () { await needSession(); return rpc('umg2_live_stop', { p_org: orgId() }); };
   H['live.list'] = async function () { await needSession(); return rpc('umg2_live_list', { p_org: (await needOrg()) }); };
   H['features.bulk_delete'] = async function (p) { await needSession(); return rpc('umg2_features_bulk_delete', { p_org: (await needOrg()), p_layer: String(p.layer_id || ''), p_ids: Array.isArray(p.ids) ? p.ids.map(String) : null }); };
+  H['layers.relhelp'] = async function (p) { await needSession(); return rpc('umg2_layer_relhelp', { p_org: (await needOrg()), p_id: String(p.id || ''), p_on: !!p.on }); };
   H['layers.lock'] = async function (p) { await needSession(); return rpc('umg2_layer_lock', { p_org: (await needOrg()), p_id: String(p.id || ''), p_locked: !!p.locked }); };
   H['layers.delete'] = async function (p) { await needSession(); return rpc('umg2_layer_delete', { p_org: (await needOrg()), p_id: String(p.id || '') }); };
 
