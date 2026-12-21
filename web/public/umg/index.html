@@ -1039,7 +1039,7 @@ var LEGAL_EN = {
  * Mode: 'gas' (HtmlService/google.script.run), 'remote' (PWA GitHub Pages -> fetch Web App), 'demo' (backend emulasi di browser).
  */
 'use strict';
-var APP_VERSION = '1.18.5', APP_BUILD = '2026-12-20';
+var APP_VERSION = '1.18.6', APP_BUILD = '2026-12-21';
 /** Keterangan sumber posisi fitur: GPS titik, rekam jejak GPS, campuran, atau digitasi manual. */
 function posSource(f, short) {
   var g = f.gps || {}, n = g.samples || 0, acc = g.accuracy ? '±' + fmtNum(g.accuracy, 1) + ' m' : '';
@@ -2779,7 +2779,7 @@ var FeatureForm = {
     if (!f.geometry) gpsInfo = '<span class="badge">Tabel tanpa geometri</span>';
     body.innerHTML = '<div class="row wrap small"><span class="badge">' + esc(l.name) + '</span>' + gpsInfo + (mt.area_ha ? '<span class="badge">' + fmtNum(mt.area_ha, 4) + ' ha</span>' : '') + (mt.length_m ? '<span class="badge">' + fmtNum(mt.length_m, 1) + ' m</span>' : '') + (f.geometry && f.geometry.type === 'Point' ? '<span class="badge mono">' + f.geometry.coordinates[1].toFixed(7) + ', ' + f.geometry.coordinates[0].toFixed(7) + '</span>' : '') + '</div>' +
       (fields ? '<div class="ff-grid">' + fields + '</div>' : '<div class="small muted">Layer ini belum memiliki atribut.</div>') +
-      '<div><b class="small">Foto (maks ' + (Demo.on() ? 2 : 6) + ')</b><div class="thumbs" id="ff-thumbs" style="margin-top:6px"></div><label class="btn sm" style="margin-top:8px">+ Ambil / pilih foto<input type="file" accept="image/*" capture="environment" multiple hidden id="ff-photo"></label></div>' +
+      '<div><b class="small">Foto (maks ' + (Demo.on() ? 2 : 6) + ')</b><div class="thumbs" id="ff-thumbs" style="margin-top:6px"></div><div class="row wrap" style="margin-top:8px;gap:6px"><label class="btn sm">📷 Kamera<input type="file" accept="image/*" capture="environment" hidden id="ff-photo"></label><label class="btn sm">🖼 Galeri<input type="file" accept="image/*" multiple hidden id="ff-gallery"></label></div></div>' +
       (f.review_note ? '<div class="card small" style="border-color:var(--warn)"><b>Catatan reviewer:</b> ' + esc(f.review_note) + '</div>' : '');
     function renderThumbs() {
       var box = $('#ff-thumbs', body);
@@ -2814,7 +2814,7 @@ var FeatureForm = {
       list.addEventListener('mousedown', function (e) { e.preventDefault(); });
       list.addEventListener('click', function (e) { var o = e.target.closest('[data-v]'); if (!o) return; hid.value = o.getAttribute('data-v'); q.value = ''; list.classList.add('hidden'); card(); });
     });
-    $('#ff-photo', body).onchange = async function (e) {
+    $('#ff-photo', body).onchange = $('#ff-gallery', body).onchange = async function (e) {
       var files = Array.from(e.target.files || []);
       for (var i = 0; i < files.length; i++) {
         if (photos.length >= (Demo.on() ? 2 : 6)) { toast(Demo.on() ? 'Versi demo: maks. 2 foto per data.' : 'Maksimal 6 foto.', 'err'); break; }
