@@ -5,7 +5,7 @@
  * - Supabase (data, login, foto): TIDAK disimpan di sini — data offline diurus antrean Sinkronisasi UMG.
  */
 'use strict';
-const VERSION = 'umg-11-7';
+const VERSION = 'umg-11-8';
 const CORE = 'umg-core-' + VERSION;
 const LIB = 'umg-lib-v1';
 const TILES = 'umg-tiles-v1';

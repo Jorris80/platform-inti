@@ -1039,7 +1039,7 @@ var LEGAL_EN = {
  * Mode: 'gas' (HtmlService/google.script.run), 'remote' (PWA GitHub Pages -> fetch Web App), 'demo' (backend emulasi di browser).
  */
 'use strict';
-var APP_VERSION = '1.18.6', APP_BUILD = '2026-12-21';
+var APP_VERSION = '1.18.7', APP_BUILD = '2026-12-22';
 /** Keterangan sumber posisi fitur: GPS titik, rekam jejak GPS, campuran, atau digitasi manual. */
 function posSource(f, short) {
   var g = f.gps || {}, n = g.samples || 0, acc = g.accuracy ? '±' + fmtNum(g.accuracy, 1) + ' m' : '';
@@ -1579,18 +1579,27 @@ var GPS = {
   watch: null, pos: null, err: '', follow: false, track: false, trackLast: null,
   start: function () {
     if (!navigator.geolocation) { GPS.err = 'Perangkat tidak mendukung GPS/geolokasi.'; GPS.chip(); return; }
-    if (GPS.watch !== null) return;
+    if (GPS.watch !== null || GPS._starting) return;
     GPS.err = '';
+    // iPhone/iPad: izin kompas & izin lokasi jangan muncul bersamaan (iOS bisa menolak salah satunya).
+    // Minta izin kompas dulu (masih dalam ketukan tombol), lalu mulai GPS setelah dialognya selesai.
+    if (window.DeviceOrientationEvent && typeof DeviceOrientationEvent.requestPermission === 'function' && !GPS._iosAsked) {
+      GPS._iosAsked = true; GPS._starting = true;
+      var go = function () { if (!GPS._starting) return; GPS._starting = false; GPS.start(); };
+      try { DeviceOrientationEvent.requestPermission().then(go, go); } catch (e) { go(); }
+      setTimeout(function () { if (GPS._starting) go(); }, 8000);
+      return;
+    }
     GPS.watch = navigator.geolocation.watchPosition(function (p) {
-      GPS.pos = { lon: p.coords.longitude, lat: p.coords.latitude, acc: p.coords.accuracy, alt: Elev.mdpl(p.coords.altitude, p.coords.latitude, p.coords.longitude), altAcc: p.coords.altitudeAccuracy, ts: p.timestamp };
+      GPS.pos = { lon: p.coords.longitude, lat: p.coords.latitude, acc: p.coords.accuracy, alt: Elev.mdpl(p.coords.altitude, p.coords.latitude, p.coords.longitude), altAcc: p.coords.altitudeAccuracy, ts: (Math.abs(Date.now() - p.timestamp) < 60000 ? p.timestamp : Date.now()) };
       // arah gerak dari GPS (course) dipakai bila kompas tidak tersedia & perangkat bergerak
       if (p.coords.heading !== null && isFinite(p.coords.heading) && (p.coords.speed || 0) > 0.7) { GPS.course = p.coords.heading; GPS.courseTs = Date.now(); GPS.checkCompass(p.coords); }
       GPS.err = ''; GPS.chip(); MapView.drawGps(); Live.onFix();
       if (GPS.follow && MapView.map) MapView.map.easeTo({ center: [GPS.pos.lon, GPS.pos.lat], duration: 400 });
       if (GPS.track && !GPS.trackPaused && Draw.mode && Draw.mode !== 'Point' && Draw.mode !== 'measure') GPS.trackPoint();
     }, function (e) {
-      GPS.err = e.code === 1 ? 'Izin lokasi ditolak. Aktifkan izin lokasi di pengaturan browser.' : (e.code === 2 ? 'Posisi tidak tersedia (sinyal GPS lemah / di dalam ruangan).' : 'Waktu tunggu GPS habis.');
-      GPS.chip(); if (e.code === 1) { GPS.stop(); toast(GPS.err, 'err', 6000); }
+      GPS.err = e.code === 1 ? (Elev.ios ? 'Izin lokasi ditolak. iPhone: Pengaturan → Privasi & Keamanan → Layanan Lokasi → aktifkan, lalu Situs Web Safari (atau Chrome) → "Saat Menggunakan App" & nyalakan "Lokasi Akurat". Di Safari: tombol aA → Pengaturan Situs Web → Lokasi → Izinkan. Lalu muat ulang halaman.' : 'Izin lokasi ditolak. Aktifkan izin lokasi di pengaturan browser.') : (e.code === 2 ? 'Posisi tidak tersedia (sinyal GPS lemah / di dalam ruangan).' : 'Waktu tunggu GPS habis.');
+      GPS.chip(); if (e.code === 1) { GPS.stop(); toast(GPS.err, 'err', Elev.ios ? 15000 : 6000); }
     }, { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 });
     GPS.chip(); GPS.compassStart();
     clearInterval(GPS._t); GPS._t = setInterval(GPS.chip, 2000);
@@ -1614,8 +1623,9 @@ var GPS = {
     };
     // iOS 13+: izin sensor wajib diminta dari ketukan pengguna (tombol GPS)
     start();
-    if (window.DeviceOrientationEvent && typeof DeviceOrientationEvent.requestPermission === 'function') {
-      DeviceOrientationEvent.requestPermission().catch(function () { /* tidak diizinkan / bukan dari ketukan: pakai arah gerak GPS */ });
+    if (window.DeviceOrientationEvent && typeof DeviceOrientationEvent.requestPermission === 'function' && !GPS._iosAsked) {
+      GPS._iosAsked = true;
+      try { DeviceOrientationEvent.requestPermission().catch(function () { /* tidak diizinkan / bukan dari ketukan: pakai arah gerak GPS */ }); } catch (e) { }
     }
   },
   compassStop: function () {
@@ -1660,7 +1670,7 @@ var GPS = {
     if (v && GPS.pos && MapView.map) MapView.map.easeTo({ center: [GPS.pos.lon, GPS.pos.lat], duration: 400 });
     var b = $('#btn-follow'); if (b) { b.classList.toggle('on', GPS.follow); b.setAttribute('aria-pressed', GPS.follow ? 'true' : 'false'); b.title = 'Ikuti posisi GPS: ' + (GPS.follow ? 'AKTIF' : 'MATI'); }
   },
-  stop: function () { if (GPS.watch !== null) navigator.geolocation.clearWatch(GPS.watch); GPS.watch = null; GPS.compassStop(); GPS.track = false; GPS.trackPaused = false; clearInterval(GPS._t); GPS.setFollow(false, false); GPS.chip(); },
+  stop: function () { GPS._starting = false; if (GPS.watch !== null) navigator.geolocation.clearWatch(GPS.watch); GPS.watch = null; GPS.compassStop(); GPS.track = false; GPS.trackPaused = false; clearInterval(GPS._t); GPS.setFollow(false, false); GPS.chip(); },
   age: function () { return GPS.pos ? Math.round((Date.now() - GPS.pos.ts) / 1000) : Infinity; },
   chip: function () {
     var c = $('#gps-chip'); if (!c) return;
