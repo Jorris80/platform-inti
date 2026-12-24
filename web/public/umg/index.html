@@ -115,6 +115,7 @@ table.t th{background:var(--panel-2);font-size:12px;text-transform:uppercase;let
 .modal.wide{max-width:860px}
 .modal .mh{display:flex;align-items:center;gap:8px;padding:14px 16px;border-bottom:1px solid var(--line)}.modal .mh b{font-size:16px;flex:1}
 .modal .mb{padding:16px;overflow:auto;display:flex;flex-direction:column;gap:12px}
+.modal .mb>*{flex-shrink:0}
 .modal .mf{padding:12px 16px;border-top:1px solid var(--line);display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
 @keyframes fade{from{opacity:0}to{opacity:1}}
 #toasts{position:fixed;z-index:80;left:50%;transform:translateX(-50%);bottom:20px;display:flex;flex-direction:column;gap:8px;align-items:center;pointer-events:none}
@@ -1039,7 +1040,7 @@ var LEGAL_EN = {
  * Mode: 'gas' (HtmlService/google.script.run), 'remote' (PWA GitHub Pages -> fetch Web App), 'demo' (backend emulasi di browser).
  */
 'use strict';
-var APP_VERSION = '1.18.7', APP_BUILD = '2026-12-22';
+var APP_VERSION = '1.18.8', APP_BUILD = '2026-12-24';
 /** Keterangan sumber posisi fitur: GPS titik, rekam jejak GPS, campuran, atau digitasi manual. */
 function posSource(f, short) {
   var g = f.gps || {}, n = g.samples || 0, acc = g.accuracy ? '±' + fmtNum(g.accuracy, 1) + ' m' : '';
