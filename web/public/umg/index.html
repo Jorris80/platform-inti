@@ -718,6 +718,7 @@ var I18N_EN = {
   'Tabel tanpa geometri (tabel)': 'Table without geometry (table)',
   // ---- tab Data
   '+ Data tabel': '+ Table record', 'Impor data GIS': 'Import GIS data', 'Impor data valid': 'Import valid data', 'Layer tujuan': 'Target layer',
+  '📥 Pasang template': '📥 Install template', '📤 Ekspor template': '📤 Export template', 'Pasang template': 'Install template', 'Ekspor template layer': 'Export layer template', 'Pilih layer': 'Select layers', 'Unduh template': 'Download template', 'Pasang': 'Install',
   '+ Layer baru dari file (skema otomatis)': '+ New layer from file (automatic schema)', 'Nama layer baru': 'New layer name',
   'File: Shapefile (.zip, atau .shp + .dbf + .prj + .cpg sekaligus), .dbf (tabel), GeoJSON (EPSG:4326) atau CSV': 'File: Shapefile (.zip, or .shp + .dbf + .prj + .cpg together), .dbf (table), GeoJSON (EPSG:4326) or CSV',
   'Pratinjau validasi akan tampil di sini. Kolom dicocokkan dengan kunci/label atribut (nama kolom DBF 10 karakter dari ekspor UMG cocok otomatis); kolom lain diabaikan.': 'A validation preview will appear here. Columns are matched to attribute keys/labels (10-character DBF names from UMG exports match automatically); other columns are ignored.',
@@ -1040,7 +1041,7 @@ var LEGAL_EN = {
  * Mode: 'gas' (HtmlService/google.script.run), 'remote' (PWA GitHub Pages -> fetch Web App), 'demo' (backend emulasi di browser).
  */
 'use strict';
-var APP_VERSION = '1.18.8', APP_BUILD = '2026-12-24';
+var APP_VERSION = '1.19.0', APP_BUILD = '2026-12-24';
 /** Keterangan sumber posisi fitur: GPS titik, rekam jejak GPS, campuran, atau digitasi manual. */
 function posSource(f, short) {
   var g = f.gps || {}, n = g.samples || 0, acc = g.accuracy ? '±' + fmtNum(g.accuracy, 1) + ' m' : '';
@@ -2359,6 +2360,142 @@ var Live = {
   }
 };
 
+// ======================================================= Template layer (skema saja, tanpa data) — file .json, bisa dipasang di organisasi / server mana pun
+var LayerTpl = {
+  KIND: 'umg-layer-template', FORMAT: 1, MAX: 40,
+  GEOMS: ['Point', 'LineString', 'Polygon', 'None'],
+  FKEYS: ['key', 'label', 'type', 'required', 'options', 'format', 'auto_now', 'locked', 'unique', 'auto_id', 'calc', 'calc_layer', 'target', 'target_key'],
+  refOf: function (f) { return f.type === 'relation' ? 'target' : (f.calc === 'count_in' ? 'calc_layer' : ''); },
+  /** Layer yang dirujuk (induk relasi / layer yang dihitung) wajib ikut agar template bisa dipasang utuh. */
+  closure: function (ids) {
+    var out = ids.slice();
+    for (var i = 0; i < out.length; i++) {
+      var l = layerById(out[i]); if (!l) continue;
+      (l.schema || []).forEach(function (f) { var k = LayerTpl.refOf(f), t = k && f[k]; if (t && out.indexOf(t) < 0 && layerById(t)) out.push(t); });
+    }
+    return out;
+  },
+  build: function (name, ids) {
+    var ls = S.layers.filter(function (l) { return ids.indexOf(l.id) >= 0; }), ref = {};
+    ls.forEach(function (l, i) { ref[l.id] = 'L' + (i + 1); });
+    return { kind: LayerTpl.KIND, format: LayerTpl.FORMAT, name: name, app_version: APP_VERSION, created_at: new Date().toISOString(), layers: ls.map(function (l) {
+      var schema = (l.schema || []).map(function (f) {
+        var o = {}; LayerTpl.FKEYS.forEach(function (k) { if (f[k] !== undefined && f[k] !== null) o[k] = f[k]; });
+        var rk = LayerTpl.refOf(f);
+        if (rk) { if (ref[f[rk]]) o[rk] = ref[f[rk]]; else if (rk === 'target') { o.type = 'text'; delete o.target; delete o.target_key; } else { delete o.calc; delete o.calc_layer; } }
+        return o;
+      });
+      var st = JSON.parse(JSON.stringify(l.style || {})), bf = st.by && (l.schema || []).find(function (f) { return f.key === st.by; });
+      if (st.by && (!bf || bf.type === 'relation' || bf.unique)) { st.by = ''; st.classes = []; }   // nilai kelas = isi data organisasi asal
+      return { ref: ref[l.id], name: l.name, geom_type: l.geom_type, style: st, schema: schema, share: l.share_edit ? 'edit' : l.rel_help ? 'help' : 'own' };
+    }) };
+  },
+  parse: function (text) {
+    var t; try { t = JSON.parse(String(text).replace(/^\uFEFF/, '')); } catch (e) { throw new Error('File ini bukan template UMG (isinya tidak terbaca).'); }
+    if (!t || t.kind !== LayerTpl.KIND || !Array.isArray(t.layers) || !t.layers.length) throw new Error('File ini bukan template layer UMG.');
+    if (Number(t.format) > LayerTpl.FORMAT) throw new Error('Template dibuat dengan UMG versi lebih baru. Perbarui aplikasi dulu.');
+    if (t.layers.length > LayerTpl.MAX) throw new Error('Template berisi terlalu banyak layer.');
+    var refs = {};
+    var layers = t.layers.map(function (l) {
+      if (!l || !l.ref || refs[l.ref] || !String(l.name || '').trim() || LayerTpl.GEOMS.indexOf(l.geom_type) < 0 || !Array.isArray(l.schema)) throw new Error('Isi template rusak atau tidak lengkap.');
+      refs[l.ref] = 1;
+      return { ref: String(l.ref), name: String(l.name).trim().slice(0, 120), geom_type: l.geom_type, style: l.style && typeof l.style === 'object' ? l.style : { color: '#e11d48' }, share: ['help', 'edit'].indexOf(l.share) >= 0 ? l.share : 'own',
+        schema: l.schema.map(function (f) { var o = {}; LayerTpl.FKEYS.forEach(function (k) { if (f && f[k] !== undefined) o[k] = f[k]; }); return o; }) };
+    });
+    layers.forEach(function (l) { l.schema.forEach(function (f) { var k = LayerTpl.refOf(f); if (k && !refs[f[k]]) throw new Error('Template tidak lengkap: layer yang dirujuk "' + l.name + '" tidak ada di file.'); }); });
+    return { name: String(t.name || 'Template').slice(0, 120), layers: layers };
+  },
+  freeName: function (name, used) {
+    var n = name, i = 2; while (used.indexOf(n.toLowerCase()) >= 0) n = name.slice(0, 112) + ' (' + (i++) + ')';
+    used.push(n.toLowerCase()); return n;
+  },
+  /** Beri nama akhir tiap layer; nama yang sudah ada di proyek tujuan diberi nomor (layer lama tidak pernah ditimpa). */
+  plan: function (t, projectId) {
+    var used = S.layers.filter(function (l) { return l.project_id === projectId; }).map(function (l) { return l.name.toLowerCase(); });
+    return t.layers.map(function (l) { return Object.assign({}, l, { finalName: LayerTpl.freeName(l.name, used) }); });
+  },
+  /** Buat layer: induk dulu, lalu anak, rujukan diganti ke id baru. Rujukan melingkar disambung di putaran kedua. Gagal → layer yang terlanjur dibuat dihapus lagi. */
+  install: async function (plan, projectId, onStep) {
+    var idOf = {}, made = [], todo = plan.slice(), late = [], warn = 0;
+    var schemaFor = function (l) {
+      var pending = false;
+      var sc = l.schema.map(function (f) {
+        var o = Object.assign({}, f), k = LayerTpl.refOf(f); if (!k) return o;
+        if (idOf[f[k]]) { o[k] = idOf[f[k]]; return o; }
+        pending = true; if (k === 'target') { o.type = 'text'; delete o.target; delete o.target_key; } else { delete o.calc; delete o.calc_layer; }
+        return o;
+      });
+      return { schema: sc, pending: pending };
+    };
+    var payload = function (l, sc, id) { var o = { project_id: projectId, name: l.finalName, geom_type: l.geom_type, style: l.style, schema: sc }; if (id) o.id = id; return o; };
+    try {
+      while (todo.length) {
+        var i = todo.findIndex(function (l) { return !schemaFor(l).pending; }); if (i < 0) i = 0;
+        var l = todo.splice(i, 1)[0], r = schemaFor(l);
+        if (onStep) onStep(plan.length - todo.length, plan.length, l.finalName);
+        var saved = await Api.call('layers.save', payload(l, r.schema));
+        idOf[l.ref] = saved.id; made.push({ l: l, saved: saved }); if (r.pending) late.push(made[made.length - 1]);
+      }
+      for (var j = 0; j < late.length; j++) late[j].saved = await Api.call('layers.save', payload(late[j].l, schemaFor(late[j].l).schema, late[j].saved.id));
+    } catch (e) {
+      var left = made.slice().reverse(), moved = true;
+      while (left.length && moved) {
+        moved = false;
+        for (var k = 0; k < left.length; k++) { try { await Api.call('layers.delete', { id: left[k].saved.id }); left.splice(k--, 1); moved = true; } catch (e2) { /* masih dirujuk / jaringan: coba putaran berikutnya */ } }
+      }
+      left.forEach(function (m) { App.applyLayer(m.saved); });
+      throw new Error('Template gagal dipasang: ' + e.message + (left.length ? ' Layer yang terlanjur dibuat dan perlu dihapus manual: ' + left.map(function (m) { return m.saved.name; }).join(', ') + '.' : ' Tidak ada layer yang ditambahkan.'));
+    }
+    if (CONFIG.MODE === 'supabase') for (var n = 0; n < made.length; n++) if (made[n].l.share !== 'own') { try { made[n].saved = await Api.call('layers.share', { id: made[n].saved.id, mode: made[n].l.share }); } catch (e3) { warn++; } }
+    made.forEach(function (m) { App.applyLayer(m.saved); });
+    return { count: made.length, warn: warn };
+  },
+  relText: function (l, nameOf) { var a = []; l.schema.forEach(function (f) { var k = LayerTpl.refOf(f); if (k) a.push('→ ' + nameOf(f[k])); }); return a.join(', '); },
+  exportForm: function (p) {
+    var ls = S.layers.filter(function (l) { return l.project_id === p.id; });
+    var m = modal({ title: 'Ekspor template layer', body: '<label class="f">Nama template <span class="req">*</span><input class="input" id="lt-name" maxlength="120" value="' + esc(p.name) + '"></label><b class="small">Pilih layer</b><div class="col" style="gap:4px">' + ls.map(function (l) {
+      var rel = LayerTpl.relText(l, function (id) { var t = layerById(id); return t ? t.name : '?'; });
+      return '<label class="row" style="padding:8px;border:1px solid var(--line);border-radius:9px"><input type="checkbox" data-lt="' + esc(l.id) + '"> ' + Sym.layerIcon(l, 16) + ' <span class="grow"><span translate="no">' + esc(l.name) + '</span>' + (rel ? ' <span class="small muted" translate="no">' + esc(rel) + '</span>' : '') + '</span><span class="small muted">' + (l.schema || []).length + ' atribut</span></label>';
+    }).join('') + '</div><div class="small muted">Yang ikut: atribut, pilihan, simbol, label, relasi, dan mode berbagi. Data, foto, dan anggota TIDAK ikut. Layer induk relasi otomatis ikut tercentang.</div>',
+      buttons: [{ label: 'Batal' }, { label: 'Unduh template', cls: 'primary', onClick: function (mb) {
+        var ids = $$('[data-lt]', mb).filter(function (c) { return c.checked; }).map(function (c) { return c.getAttribute('data-lt'); }), name = $('#lt-name', mb).value.trim();
+        if (!name) throw new Error('Nama template wajib diisi.');
+        if (!ids.length) throw new Error('Pilih minimal satu layer.');
+        ids = LayerTpl.closure(ids);
+        if (ids.length > LayerTpl.MAX) throw new Error('Maksimal ' + LayerTpl.MAX + ' layer per template.');
+        IO.download('template-umg-' + (name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'layer') + '.json', 'application/json', JSON.stringify(LayerTpl.build(name, ids), null, 1));
+        toast('Template berisi ' + ids.length + ' layer diunduh.', 'ok', 5000); return true;
+      } }] });
+    $$('[data-lt]', m.body).forEach(function (c) { c.onchange = function () {
+      if (!c.checked) {   // melepas induk = melepas anak yang bergantung padanya
+        var gone = c.getAttribute('data-lt'); $$('[data-lt]', m.body).forEach(function (x) { if (x.checked && LayerTpl.closure([x.getAttribute('data-lt')]).indexOf(gone) >= 0) x.checked = false; }); return;
+      }
+      var need = LayerTpl.closure([c.getAttribute('data-lt')]); $$('[data-lt]', m.body).forEach(function (x) { if (need.indexOf(x.getAttribute('data-lt')) >= 0) x.checked = true; });
+    }; });
+  },
+  pick: function (p) {
+    var inp = document.createElement('input'); inp.type = 'file'; inp.hidden = true;   // tanpa accept: sebagian HP menyembunyikan .json kiriman WhatsApp
+    inp.onchange = async function () {
+      var file = inp.files[0]; inp.remove(); if (!file) return;
+      try { if (file.size > 2097152) throw new Error('File ini bukan template layer UMG.'); LayerTpl.installForm(p, LayerTpl.parse(await file.text())); } catch (e) { toast(e.message, 'err', 6000); }
+    };
+    document.body.appendChild(inp); inp.click();
+  },
+  installForm: function (p, t) {
+    var plan = LayerTpl.plan(t, p.id), ren = plan.some(function (l) { return l.finalName !== l.name; }), GL = { Point: 'Titik', LineString: 'Garis', Polygon: 'Poligon', None: 'Tabel' };
+    var nameOf = function (r) { var x = plan.find(function (l) { return l.ref === r; }); return x ? x.finalName : '?'; };
+    modal({ title: 'Pasang template', sticky: true, body: '<div>Template: <b translate="no">' + esc(t.name) + '</b><br>Proyek tujuan: <b translate="no">' + esc(p.name) + '</b></div><div class="tscroll"><table class="t"><tr><th>Layer</th><th>Geometri</th><th>Atribut</th></tr>' + plan.map(function (l) {
+      var rel = LayerTpl.relText(l, nameOf);
+      return '<tr><td translate="no">' + esc(l.finalName) + (rel ? '<div class="small muted">' + esc(rel) + '</div>' : '') + '</td><td>' + GL[l.geom_type] + '</td><td>' + l.schema.length + '</td></tr>';
+    }).join('') + '</table></div>' + (ren ? '<div class="small" style="color:var(--warn)">Nama yang sama sudah ada di proyek ini, jadi layer baru diberi nomor. Layer lama tidak diubah.</div>' : '') + '<div class="small muted" id="lt-step">Layer dibuat kosong, siap diisi. Data yang sudah ada tidak berubah.</div>',
+      buttons: [{ label: 'Batal' }, { label: 'Pasang', cls: 'primary', onClick: async function (mb) {
+        if (!navigator.onLine) throw new Error('Memasang template membutuhkan koneksi internet.');
+        var r = await LayerTpl.install(plan, p.id, function (i, n, nm) { $('#lt-step', mb).textContent = 'Membuat layer ' + i + ' dari ' + n + ': ' + nm; });
+        toast(r.count + ' layer dari template terpasang di proyek "' + p.name + '".' + (r.warn ? ' Mode berbagi belum terpasang; atur lewat Edit layer.' : ''), r.warn ? '' : 'ok', 6000); return true;
+      } }] });
+  }
+};
+
 // ======================================================= HAPUS MASSAL (server, admin/supervisor)
 var LayerBulk = {
   on: function () { return CONFIG.MODE === 'supabase' && can('layer.write') && !S.license.read_only; },
@@ -3312,6 +3449,7 @@ var Tabs = {
         var ls = S.layers.filter(function (l) { return l.project_id === p.id; });
         return '<div class="card" style="margin-bottom:12px"><div class="row wrap"><h3 class="grow" style="margin:0">' + esc(p.name) + (p.status === 'archived' ? ' <span class="badge">Diarsipkan</span>' : '') + (p.id === S.projectId ? ' <span class="badge b-approved">Aktif</span>' : '') + '</h3>' +
           (p.id !== S.projectId ? '<button class="btn sm" data-use="' + esc(p.id) + '">Jadikan aktif</button>' : '') + (canP ? '<button class="btn sm" data-ep="' + esc(p.id) + '">Edit</button>' : '') + (canL ? '<button class="btn sm primary" data-nl="' + esc(p.id) + '">+ Layer</button>' : '') + '</div>' +
+          (canL ? '<div class="row wrap" style="margin-top:8px"><button class="btn sm" data-tin="' + esc(p.id) + '">📥 Pasang template</button>' + (ls.length ? '<button class="btn sm" data-tex="' + esc(p.id) + '">📤 Ekspor template</button>' : '') + '</div>' : '') +
           (p.description ? '<p class="small muted" style="margin:6px 0">' + esc(p.description) + '</p>' : '') +
           (ls.length ? '<div class="tscroll" style="margin-top:8px"><table class="t"><tr><th>Layer</th><th>Geometri</th><th>CRS</th><th>Atribut</th><th>Fitur</th><th></th></tr>' + ls.map(function (l) { return '<tr><td>' + Sym.layerIcon(l, 16) + ' ' + esc(l.name) + '</td><td>' + (l.geom_type === 'None' ? 'Tabel (tanpa geometri)' : esc(l.geom_type)) + '</td><td>' + (l.geom_type === 'None' ? '-' : 'EPSG:' + esc(l.srid)) + '</td><td class="small">' + esc(l.schema.map(function (s) { var t = s.type === 'relation' ? layerById(s.target) : null; return (s.unique ? '🔑' : '') + s.label + (s.required ? '*' : '') + (t ? ' → ' + t.name + (s.target_key ? '.' + s.target_key : '') : '') + (s.type === 'date' && s.locked ? ' 🔒' : ''); }).join(', ') || '-') + '</td><td>' + countLayer(l.id) + '</td><td>' + (canL ? '<button class="btn sm" data-el="' + esc(l.id) + '">Edit</button>' : '') + '</td></tr>'; }).join('') + '</table></div>' : '<div class="small muted" style="margin-top:8px">Belum ada layer.</div>') + '</div>';
       }).join('') : '<div class="empty">Belum ada proyek.' + (canP ? ' Klik "+ Proyek" untuk memulai.' : ' Hubungi admin/supervisor.') + '</div>');
@@ -3319,6 +3457,9 @@ var Tabs = {
     $$('[data-use]', el).forEach(function (b) { b.onclick = function () { S.projectId = b.getAttribute('data-use'); MapView.refreshData(); App.rerender(); toast('Proyek aktif diganti.'); }; });
     $$('[data-ep]', el).forEach(function (b) { b.onclick = function () { Tabs.projectForm(S.projects.find(function (p) { return p.id === b.getAttribute('data-ep'); })); }; });
     $$('[data-nl]', el).forEach(function (b) { b.onclick = function () { Tabs.layerForm({ project_id: b.getAttribute('data-nl'), schema: [], style: { color: '#e11d48' } }); }; });
+    var projOf = function (id) { return S.projects.find(function (p) { return p.id === id; }); };
+    $$('[data-tin]', el).forEach(function (b) { b.onclick = function () { LayerTpl.pick(projOf(b.getAttribute('data-tin'))); }; });
+    $$('[data-tex]', el).forEach(function (b) { b.onclick = function () { LayerTpl.exportForm(projOf(b.getAttribute('data-tex'))); }; });
     $$('[data-el]', el).forEach(function (b) { b.onclick = function () { Tabs.layerForm(layerById(b.getAttribute('data-el'))); }; });
   },
   projectForm: function (p) {
