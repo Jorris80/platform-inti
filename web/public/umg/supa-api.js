@@ -12,7 +12,7 @@
  */
 'use strict';
 var SupaApi = (function () {
-  var STAGE = '2c'; var BUILD = '2c-edit1';
+  var STAGE = '2c'; var BUILD = '2c-dok1';
   var NEXT = {};   // semua aksi sudah dipindah
   var TIMEOUT = 45000;
   var sb = null;
@@ -323,6 +323,66 @@ var SupaApi = (function () {
     var r = await longOp(client().storage.from('files').download(String(p.path || '')), 1800000);
     if (r.error) { if (isNet(r.error)) throw r.error; throw appErr('NOT_FOUND', 'File layer referensi tidak ditemukan.'); }
     return { blob: r.data };
+  };
+
+  // ---------------------------------------------------------------- Dokumen proyek & data peta
+  var DOC_MIME = { pdf: 'application/pdf', jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', txt: 'text/plain', csv: 'text/csv', zip: 'application/zip',
+    docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+    doc: 'application/msword', xls: 'application/vnd.ms-excel', ppt: 'application/vnd.ms-powerpoint' };
+  var docUp = {};   // file yang sudah terunggah tetapi keterangannya belum tersimpan (sinyal putus) → percobaan ulang tidak mengunggah dua kali
+  H['docs.list'] = async function () {
+    await needSession();
+    try { return await rpc('umg2_docs_list', { p_org: (await needOrg()) }); }
+    catch (e) {
+      if (e && (e.code === 'PGRST202' || /Could not find the function/i.test(e.message || ''))) throw appErr('SETUP', 'Fitur Dokumen belum dipasang di database. Jalankan file SQL 20261224000001_umg_dokumen.sql di Supabase → SQL Editor.');
+      throw e;
+    }
+  };
+  H['docs.save'] = async function (p) {
+    await needSession();
+    var org = await needOrg(), q = Object.assign({}, p), blob = q.blob, path = null; delete q.blob;
+    if (blob && docUp[p.id] && docUp[p.id].blob === blob) path = docUp[p.id].path;
+    else if (blob) {
+      if (!/^[A-Za-z0-9_-]{1,64}$/.test(String(p.id || ''))) throw appErr('VALIDATION', 'File tidak valid.');
+      if (blob.size > 20971520) throw appErr('PAYLOAD_TOO_LARGE', 'File terlalu besar (maks. 20 MB). Simpan di Google Drive lalu pakai tautan.');
+      var nm = String(p.file_name || 'dokumen').replace(/[^A-Za-z0-9._-]+/g, '_').replace(/^[_.]+/, '').slice(-80) || 'dokumen', ext = (/\.([a-z0-9]+)$/i.exec(nm) || [])[1];
+      // nama folder acak per percobaan: unggahan ulang setelah gagal tidak bentrok dengan sisa file lama
+      path = org + '/umg/docs/' + p.id + '/' + Date.now().toString(36) + '-' + nm;
+      var r = await longOp(client().storage.from('files').upload(path, blob, { upsert: false, contentType: DOC_MIME[String(ext || '').toLowerCase()] || 'application/octet-stream', cacheControl: '3600' }), 600000);
+      if (r.error) {
+        var er = r.error, msg = String(er.message || '');
+        if (isNet(er)) throw er;
+        if (String(er.statusCode) === '413' || /exceed|too large|maximum allowed size|payload/i.test(msg)) throw appErr('PAYLOAD_TOO_LARGE', 'File terlalu besar untuk penyimpanan Supabase.');
+        if (/row-level|unauthori|403/i.test(msg) || String(er.statusCode) === '403') {
+          if (await quotaErr()) throw appErr('QUOTA_FULL', 'Penyimpanan organisasi penuh, dokumen belum terunggah. Hapus file yang tidak dipakai, atau pakai tautan Google Drive.');
+          throw appErr('FORBIDDEN', 'Hanya admin/supervisor yang dapat mengunggah dokumen.');
+        }
+        throw appErr('STORAGE', 'Gagal mengunggah: ' + msg);
+      }
+      docUp[p.id] = { blob: blob, path: path };
+    }
+    if (blob) { q.file_path = path; q.size = blob.size; }
+    try {
+      var d = await rpc('umg2_doc_save', { p_org: org, p: q }); delete docUp[p.id]; return d;
+    } catch (e) {
+      if (isNet(e) || (e && e.network) || /JWT/i.test((e && e.message) || '')) throw e;   // boleh jadi tersimpan / dicoba lagi: file jangan dihapus
+      delete docUp[p.id];
+      if (path) client().storage.from('files').remove([path]).catch(function () { /* sisa file dibersihkan admin */ });
+      throw e;
+    }
+  };
+  H['docs.delete'] = async function (p) {
+    await needSession();
+    var r = await rpc('umg2_doc_delete', { p_org: (await needOrg()), p_id: String(p.id || '') });
+    if (r && r.file_path) { try { await withTimeout(client().storage.from('files').remove([r.file_path])); } catch (e) { /* sisa file dibersihkan admin */ } }
+    return r;
+  };
+  /** Tautan sementara (1 jam) untuk membuka file. */
+  H['docs.url'] = async function (p) {
+    await needSession();
+    var r = await withTimeout(client().storage.from('files').createSignedUrl(String(p.path || ''), 3600));
+    if (r.error) { if (isNet(r.error)) throw r.error; throw appErr('NOT_FOUND', 'File dokumen tidak ditemukan atau Anda tidak berhak membukanya.'); }
+    return { url: r.data.signedUrl };
   };
 
   // ---------------------------------------------------------------- TAHAP 2c: pengaturan & akun
